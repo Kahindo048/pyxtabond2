@@ -76,6 +76,9 @@ ignore = [
     "N802", "N803", "N806",  # noms de matrices en majuscules (Z, W, X, H) comme dans la littérature
 ]
 
+[tool.ruff.lint.isort]
+known-first-party = ["pyxtabond2", "validation"]
+
 [tool.ruff.lint.mccabe]
 max-complexity = 12
 
@@ -85,8 +88,8 @@ convention = "numpy"
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = ["D", "ANN", "PERF"]
 "tools/**" = ["D", "ANN"]
+"validation/**" = ["D", "ANN"]
 "examples/**" = ["D", "ANN"]
-"stata_validation/**" = ["D", "ANN", "E501"]
 "**/__init__.py" = ["D104"]
 # Code de 0.0.4 déplacé tel quel dans la nouvelle structure (A.5.3) : il sera réécrit
 # aux règles complètes pendant le bloc E (estimation/, kernels/moments...). Liste à vider.
@@ -233,6 +236,7 @@ forbidden_modules = ["pandas", "scipy", "statsmodels", "docx", "matplotlib"]
 # ---------------------------------------------------------------- pytest
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]  # validation/ (cas et résultats de référence) importable par les tests golden
 addopts = "-ra --strict-markers"
 markers = [
     "stata: nécessite Stata (exécution locale seulement, sous PowerShell)",

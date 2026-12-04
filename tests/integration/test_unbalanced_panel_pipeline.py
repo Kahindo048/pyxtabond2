@@ -98,54 +98,8 @@ def test_dropped_row_observation_count_matches_hand_derivation(df_raw, country0)
     assert model_gap.fit().engine.n_obs == 1597
 
 
-def test_matches_real_stata_on_unbalanced_panel():
-    """Direct cross-validation against a real Stata 17 (StataMP-64) run of
-    stata_validation/validate_new_features.do cases 7-8 (System GMM, one-step,
-    default h(3)) -- an interior gap and a late-starting individual,
-    respectively. Coefficients and SE match Stata to 6 decimal places (see
-    stata_validation/README.md for the full log comparison); this pins that
-    match down permanently as a regression fixture using the same dataset.
-    """
-    import pandas as pd
-
-    df_ready = pd.read_stata("stata_validation/pyxtabond2_validation.dta")
-    df_raw = df_ready.drop(columns=["L1_Growth"])
-    common = dict(
-        id_col="country_id",
-        time_col="Year",
-        dep_var="Growth",
-        x_vars=["L1_Growth", "Capital", "Labor", "Wage", "Investment", "Ide"],
-        gmm_vars=["Growth", "Capital"],
-        iv_vars=["Ide"],
-        model_type="system",
-        twostep=False,
-    )
-
-    def prep(cid, year):
-        d = df_raw[~((df_raw["country_id"] == cid) & (df_raw["Year"] == year))].copy()
-        panel = PanelData(d, id_col="country_id", time_col="Year")
-        panel.data["L1_Growth"] = panel.get_lag("Growth", 1)
-        return panel.data.reset_index()
-
-    # Case 7: interior gap (country_id==1, Year==5 dropped). Stata: L1.=.7981863
-    # (.0105558) Capital=1.362369 (.1077595) _cons=1.076923 (.4146986).
-    r7 = PyXtabond2(prep(1, 5), **common).fit()
-    beta7 = dict(zip(r7.x_names, r7.beta.flatten(), strict=True))
-    se7 = dict(zip(r7.x_names, r7.se.flatten(), strict=True))
-    assert beta7["L1_Growth"] == pytest.approx(0.7981863, abs=1e-6)
-    assert se7["L1_Growth"] == pytest.approx(0.0105558, abs=1e-6)
-    assert beta7["Capital"] == pytest.approx(1.362369, abs=1e-5)
-    assert beta7["_cons"] == pytest.approx(1.076923, abs=1e-5)
-
-    # Case 8: late start (country_id==1, Year==0 dropped). Stata: L1.=.7931669
-    # (.0108189) Capital=1.386876 (.1075773) _cons=1.032555 (.4153134).
-    r8 = PyXtabond2(prep(1, 0), **common).fit()
-    beta8 = dict(zip(r8.x_names, r8.beta.flatten(), strict=True))
-    se8 = dict(zip(r8.x_names, r8.se.flatten(), strict=True))
-    assert beta8["L1_Growth"] == pytest.approx(0.7931669, abs=1e-6)
-    assert se8["L1_Growth"] == pytest.approx(0.0108189, abs=1e-6)
-    assert beta8["Capital"] == pytest.approx(1.386876, abs=1e-5)
-    assert beta8["_cons"] == pytest.approx(1.032555, abs=1e-5)
+# The former test_matches_real_stata_on_unbalanced_panel (stata_validation cases 7-8) is now
+# covered, on every exported object, by the golden cases v7_gap and v8_late (tests/golden).
 
 
 @pytest.mark.parametrize("orthogonal", [False, True], ids=["diff", "fod"])

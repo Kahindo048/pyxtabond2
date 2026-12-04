@@ -29,8 +29,7 @@ htmlcov/
 .DS_Store
 Thumbs.db
 
-# LaTeX build artifacts (docs/latex/) -- validation logs under stata_validation/
-# are deliberately NOT ignored here: they are replication evidence, not build noise.
+# LaTeX build artifacts (docs/latex/)
 *.aux
 *.bbl
 *.blg
@@ -54,3 +53,9 @@ validation/out/
 *.out
 *.toc
 *.synctex.gz
+
+# Validation against Stata: regenerable datasets and Stata wrappers/logs
+# (abdata.dta comes from Stata's webuse and is kept: the golden tests read it)
+validation/data/*.dta
+!validation/data/abdata.dta
+validation/stata/_run_*
