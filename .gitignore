@@ -18,6 +18,8 @@ wheels/
 .pytest_cache/
 .mypy_cache/
 .ruff_cache/
+.import_linter_cache/
+.benchmarks/
 htmlcov/
 .coverage
 
@@ -38,3 +40,17 @@ Thumbs.db
 *.fdb_latexmk
 *.synctex.gz
 docs/latex/*.log
+
+# Documents de travail (jamais publiés)
+PLAN.md
+ARCHITECTURE.md
+.venv/
+validation/out/
+# LaTeX auxiliaires
+*.aux
+*.bbl
+*.blg
+*.log
+*.out
+*.toc
+*.synctex.gz

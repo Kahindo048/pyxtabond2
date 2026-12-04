@@ -60,13 +60,9 @@ matrix algebra, options, and diagnostics of Stata's \texttt{xtabond2}
 System GMM \citep{ArellanoBover1995, BlundellBond1998}, one- and two-step
 estimation with the \citet{Windmeijer2005} finite-sample correction, Forward
 Orthogonal Deviations, instrument collapsing, and a full battery of
-specification diagnostics. It also adds an original extension not present in
-Stata's \texttt{xtabond2}: \emph{IFE-GMM}, an iterative PCA-based estimator
-for dynamic panels contaminated by unobserved interactive fixed effects
-\citep{Bai2009}, with an optional split-panel jackknife bias correction
-\citep{DhaeneJochmans2015}. This manual documents the package's constructor options, diagnostics, export
-paths, and known limitations as of v0.4.1. The underlying econometric theory, the line-by-line
-validation against Stata, and the validity analysis of IFE-GMM are the
+specification diagnostics. This manual documents the package's constructor options, diagnostics, export
+paths, and known limitations as of v0.1.0. The underlying econometric theory, the line-by-line
+validation against Stata are the
 subject of a companion Methodological Note; this manual is deliberately
 practical.
 \end{abstract}
@@ -78,15 +74,9 @@ practical.
 \pkg{} targets applied econometricians who want a Python-native dynamic
 panel GMM workflow without giving up the option surface and diagnostics that
 Stata's \texttt{xtabond2} \citep{Roodman2009a} made a de facto standard. This
-manual serves two audiences:
-
-\begin{itemize}[nosep]
-  \item Stata users porting a \texttt{xtabond2} specification to Python, who
-        want a direct option-by-option mapping (Section~\ref{sec:mapping}).
-  \item Researchers working with panels where unobserved \emph{common
-        factors} (interactive fixed effects) are a concern, who want an
-        estimator that purges them before GMM estimation (Section~\ref{sec:ife}).
-\end{itemize}
+manual serves in particular Stata users porting a \texttt{xtabond2}
+specification to Python, who want a direct option-by-option mapping
+(Section~\ref{sec:mapping}).
 
 \subsection{Key features}
 \begin{itemize}[nosep]
@@ -99,25 +89,19 @@ manual serves two audiences:
         unbalanced panels with gaps.
   \item Full support for \textbf{unbalanced panels} -- missing
         \texttt{(id, time)} rows, not just missing values inside an
-        existing row -- throughout estimation, in both the standard GMM
-        engine and IFE-GMM (Section~\ref{sec:panels}).
+        existing row -- throughout estimation (Section~\ref{sec:panels}).
   \item Instrument collapsing to control instrument proliferation
         \citep{Roodman2009b}.
   \item Generalized \texttt{h()}, \texttt{artests()}, \texttt{arlevels}, and
         single-variable \texttt{cluster()} options, matching \texttt{xtabond2.mata}.
   \item Per-variable-group instrument suboptions (\texttt{lag()},
         \texttt{collapse}, \texttt{eq()}) via \texttt{GMMStyle}/\texttt{IVStyle}.
-  \item \textbf{IFE-GMM}: an original iterative PCA-defactoring GMM
-        estimator for panels with interactive fixed effects
-        \citep{Bai2009}, with automatic factor-count selection
-        \citep{BaiNg2002, AhnHorenstein2013} and a split-panel jackknife
-        bias correction \citep{DhaeneJochmans2015}.
   \item Publication-ready export to \LaTeX{} and Microsoft Word, including
         multi-model comparison tables.
 \end{itemize}
 
 \subsection{Package status}
-\pkg{} is at version 0.4.1 (pre-1.0): the API may still change between minor
+\pkg{} is at version 0.1.0 (pre-1.0): the API may still change between minor
 versions as features are added. Supported Python versions are 3.9--3.12.
 Every numeric feature described in this manual has been cross-checked
 against a fixed regression-fixture suite and, where a Stata equivalent
@@ -155,7 +139,6 @@ numpy & 1.21 & Linear algebra core \\
 pandas & 1.3 & Panel data handling \\
 scipy & 1.7 & SVD, distributions \\
 statsmodels & 0.13 & Summary table formatting \\
-matplotlib & 3.5 & Factor-selection plots \\
 numba & 0.56 & JIT-compiled panel transforms \\
 \midrule
 python-docx (extra: export) & 0.8 & Word export \\
@@ -242,8 +225,8 @@ needs no manual precomputation).}
 
 \note{Panels with missing \texttt{(id, time)} rows (an individual skipping a
 period entirely, joining late, or leaving early) are fully supported
-throughout estimation -- by the temporal operators above, the GMM engine,
-and IFE-GMM alike -- mirroring Stata \texttt{xtabond2}'s own internal
+throughout estimation -- by the temporal operators above, and the GMM engine
+alike -- mirroring Stata \texttt{xtabond2}'s own internal
 dense-grid handling of unbalanced data. No option is needed: gaps are
 detected automatically from \texttt{id\_col}/\texttt{time\_col}.}
 
@@ -260,12 +243,6 @@ supports. Construct it with your data and specification, then call
 model = PyXtabond2(df, id_col, time_col, dep_var, x_vars, ...)
 result = model.fit()   # -> PyXtabond2Results (Section 7)
 \end{lstlisting}
-
-\texttt{.fit()} routes automatically: if \texttt{r=0} (the default), it runs
-the standard GMM engine directly; if \texttt{r} is a positive integer or
-\texttt{'auto'}, it runs the IFE-GMM iterative loop instead
-(Section~\ref{sec:ife}). Every other option below applies identically in
-both cases.
 
 \subsection{Core data parameters}
 
@@ -444,14 +421,6 @@ identically under differencing (matching Stata exactly). You will see
 \bottomrule
 \end{longtable}
 
-\subsection{IFE-GMM parameters (overview)}
-
-\texttt{r}, \texttt{r\_max}, \texttt{ife\_max\_iter}, \texttt{ife\_tol}, and
-\texttt{bias\_correction} control the original IFE-GMM extension and are
-detailed in full in Section~\ref{sec:ife}; \texttt{r=0} (the default) simply
-disables IFE-GMM and every model in this manual up to that point uses
-standard GMM.
-
 \subsection{Full parameter reference}
 \label{sec:fullref}
 
@@ -485,14 +454,6 @@ standard GMM.
   instead of first differences. \\
 \texttt{small} & bool & \texttt{False} & Small-sample dof corrections
   ($t$/$F$ vs.\ $z$/$\chi^2$). \\
-\texttt{r} & int or 'auto' & \texttt{0} & Number of IFE-GMM factors; 0 =
-  plain GMM. \\
-\texttt{r\_max} & int & \texttt{5} & Max factors tested when
-  \texttt{r='auto'}. \\
-\texttt{ife\_max\_iter} & int & \texttt{30} & Max IFE-GMM loop iterations. \\
-\texttt{ife\_tol} & float & \texttt{1e-5} & IFE-GMM convergence tolerance. \\
-\texttt{bias\_correction} & bool & \texttt{False} & Split-panel jackknife
-  bias correction on top of IFE-GMM. \\
 \texttt{h} & \{1,2,3\} & \texttt{3} & One-step weighting-matrix structure. \\
 \texttt{artests} & int & \texttt{2} & Highest AR($\ell$) lag tested. \\
 \texttt{arlevels} & bool & \texttt{False} & AR($\ell$) tests on levels
@@ -538,14 +499,6 @@ is given). A direct Stata-to-Python port therefore needs
 \texttt{arlevels} & \texttt{arlevels} & Direct, System-only in both. \\
 \texttt{cluster=var} & \texttt{cluster(varname)} & \pkg{}: single variable
   only, \emph{not} Stata's multi-way \texttt{cluster(var1 var2)}. \\
-\texttt{r}, \texttt{r\_max}, \texttt{ife\_max\_iter}, \texttt{ife\_tol},
-  \texttt{bias\_correction} & \emph{no equivalent} & Original \pkg{}
-  extension (IFE-GMM, Section~\ref{sec:ife}); not part of \texttt{xtabond2}.
-  The closest Stata-world tools are the community-contributed
-  \texttt{xtivdfreg} (two-stage defactored IV,
-  \citealp{KripfganzSarafidis2021, Norkute2021}) or \texttt{xtdcce2} (Common
-  Correlated Effects, \citealp{Ditzen2018, Pesaran2006}) -- different
-  estimators, not drop-in equivalents. \\
 \emph{not available} & \texttt{pweight}/\texttt{aweight}/\texttt{fweight} &
   Not implemented (Section~\ref{sec:limitations}). \\
 \emph{not available} & multi-way \texttt{cluster(var1 var2)} & Not
@@ -670,117 +623,6 @@ significance with $^{*}p{<}0.1$, $^{**}p{<}0.05$, $^{***}p{<}0.01$. See
 Table~\ref{tab:fourmodel} (Section~\ref{sec:examples}) for a complete,
 real four-model instance of exactly this table.
 
-\section{IFE-GMM: the interactive-fixed-effects extension}
-\label{sec:ife}
-
-\subsection{Motivation}
-
-Standard Arellano-Bond/Blundell-Bond GMM assumes the idiosyncratic error is
-uncorrelated with the instruments. If the panel instead contains
-\emph{unobserved common factors} with heterogeneous, unit-specific loadings
--- interactive fixed effects, in the sense of \citet{Bai2009} -- driving
-both the regressors and the dependent variable, that assumption fails and
-standard GMM is biased. IFE-GMM adds an iterative PCA-based defactoring step
-around the same GMM engine: extract candidate factors from current
-residuals, project the dependent variable, regressors, \emph{and}
-instruments onto the space orthogonal to those factors, re-estimate GMM, and
-repeat until the coefficient vector stabilizes.
-
-\subsection{Parameters}
-
-\begin{description}[nosep]
-  \item[\texttt{r=0}] (default) Plain GMM; no defactoring. Identical to
-    omitting IFE-GMM entirely.
-  \item[\texttt{r=}\emph{int}] Fixed number of factors. Each iteration:
-    residuals $\to$ SVD $\to$ extract the top $r$ factors $F$ ($T\times r$,
-    normalized so $F'F/T = I_r$, following \citealp{Bai2009}) $\to$ project
-    with $M_F = I_T - FF'/T$ $\to$ re-run GMM on the projected data $\to$
-    check convergence.
-  \item[\texttt{r='auto'}] Estimates the number of factors first, from the
-    plain-GMM residuals reshaped into an $N\times T$ matrix, via the
-    \citet{AhnHorenstein2013} eigenvalue-ratio criterion (with the
-    \citet{BaiNg2002} $IC_{p2}$ criterion also computed and reported),
-    mirroring Stata's \texttt{xtnumfac}, built using the same missing-cell
-    handling described below.
-  \item[\texttt{r\_max=5}] Caps the factor search when \texttt{r='auto'}.
-  \item[\texttt{ife\_max\_iter=30}, \texttt{ife\_tol=1e-5}] Convergence-loop
-    cap and tolerance on $\sum|\hat\beta_{\text{new}}-\hat\beta_{\text{old}}|$.
-  \item[\texttt{bias\_correction=False}] Applies the
-    \citet{DhaeneJochmans2015} split-panel jackknife on top of the converged
-    IFE-GMM fit: split the panel in half along the \emph{time} dimension,
-    re-run IFE-GMM on each half (warm-started from the full-panel solution),
-    and combine as
-    \[
-      \hat\beta_{\mathrm{BC}} = 2\hat\beta_{\text{full}}
-        - \tfrac{1}{2}\left(\hat\beta_{t\le\bar t} + \hat\beta_{t>\bar t}\right),
-    \]
-    correcting an $O(1/T)$ incidental-parameter-style asymptotic bias.
-    Roughly doubles computation time (two half-panel refits).
-\end{description}
-
-\note{Any panel cell without a defined residual -- a genuine gap in an
-unbalanced panel, or simply a variable's own first observation per unit
-(an undefined lag) -- is filled automatically before each iteration's
-factor extraction, using the \emph{previous} iteration's own rank-$r$
-reconstruction (a cross-sectional mean on the very first iteration, before
-one exists). \pkg{} prints an informational, one-time console notice the
-first time this triggers per fit; it requires no user action and does not
-change the structure of the returned result. See the companion
-Methodological Note for the exact mechanism.}
-
-\begin{lstlisting}[style=pystyle]
-# Fixed factor count, with bias correction
-model = PyXtabond2(df, id_col, time_col, dep_var, x_vars,
-                    gmm_vars=['y'], iv_vars=['x1', 'x2'],
-                    model_type='system', r=2, bias_correction=True)
-result = model.fit()
-
-# Automatic factor-count selection
-model_auto = PyXtabond2(df, id_col, time_col, dep_var, x_vars,
-                         gmm_vars=['y'], iv_vars=['x1', 'x2'],
-                         model_type='system', r='auto', r_max=5)
-result_auto = model_auto.fit()
-model_auto.plot_factor_selection(mode='table')   # or mode='graph'
-\end{lstlisting}
-
-\texttt{plot\_factor\_selection} only works after fitting with
-\texttt{r='auto'} (it reads criteria stored during that fit); it prints a
-table (returns a \texttt{DataFrame}) or a two-panel plot of the ER/$IC_{p2}$
-criteria across candidate factor counts (returns a \texttt{Figure}).
-
-\note{During IFE-GMM fitting, progress is printed to the console (factor
-count selected, per-iteration convergence delta, jackknife status). This is
-informational only and does not affect the returned result.}
-
-\subsection{Convergence and bias caveats}
-\label{sec:ifecaveats}
-
-Two structural limitations apply to IFE-GMM and are documented here rather
-than silently assumed away (full theoretical treatment in the companion
-Methodological Note):
-
-\begin{enumerate}[nosep]
-  \item \textbf{Convergence is not guaranteed from an inconsistent starting
-    point.} \citet{HongSuJiang2022} prove fast contraction to the true
-    parameter for exactly this update formula, but only from a starting
-    estimate that is already consistent under factors (they obtain one via
-    nuclear-norm regularization). \pkg{}'s loop instead starts from the
-    plain (non-defactored) GMM fit, which is \emph{not} guaranteed consistent
-    in the presence of strong factors. Empirically the loop tends to behave
-    well, but convergence should be read as a good empirical sign, not a
-    correctness proof, especially with dominant factors.
-  \item \textbf{Without \texttt{bias\_correction=True}, point estimates carry
-    asymptotic bias -- not variance.} \citet{HongSuJiang2022}'s Theorem 3.4
-    shows the iterative estimator's asymptotic variance already coincides
-    with plain GMM at the true factors (no extra correction term is needed
-    in \texttt{.se}), but its point estimate carries bias terms that vanish
-    only under special cases (strictly exogenous instruments, no
-    cross-sectional heteroskedasticity, no serial correlation/heteroskedasticity
-    in the idiosyncratic errors) that need not hold in practice.
-    \textbf{\texttt{bias\_correction=True} is recommended for
-    publication-grade inference} for exactly this reason.
-\end{enumerate}
-
 \section{Known limitations}
 \label{sec:limitations}
 
@@ -810,21 +652,12 @@ Methodological Note):
   \item \texttt{GMMStyle}/\texttt{IVStyle}'s Stata analogues
     \texttt{passthru}, \texttt{mz}, and \texttt{split} suboptions are not
     implemented.
-  \item IFE-GMM's iterative scheme has no proven convergence guarantee from
-    an inconsistent starting point (Section~\ref{sec:ifecaveats}).
-  \item IFE-GMM without \texttt{bias\_correction=True} carries asymptotic
-    bias in the point estimate (Section~\ref{sec:ifecaveats}).
   \item \textbf{Unbalanced-panel Stata validation covers an interior gap and
     a late-starting individual} (6-decimal match on every coefficient and
     SE, Section~\ref{sec:panels}). End-of-panel attrition is validated
     internally (no crash; finite, well-posed inference across all three
     AR-test weighting branches) but has not yet been independently re-run
     against Stata for that specific boundary case.
-  \item \textbf{IFE-GMM's missing-cell imputation} (Section~\ref{sec:ife})
-    is reliable for light-to-moderate missingness but not independently
-    stress-tested for panels with a large missing fraction, where the
-    circularity of imputing from the model's own evolving factor structure
-    could compound the convergence caveat above.
 \end{itemize}
 
 \section{Performance notes}
@@ -833,25 +666,16 @@ Methodological Note):
 \begin{itemize}[nosep]
   \item \textbf{\texttt{collapse=True} is the single biggest lever.} It
     reduces a GMM-style variable's instrument column count from growing
-    with $T^2$ to growing linearly in $T$. This matters even more for
-    IFE-GMM, which internally re-runs the GMM engine at every iteration of
-    its defactoring loop (and twice more per half-panel if
-    \texttt{bias\_correction=True}). Always consider \texttt{collapse=True}
-    for simulation-heavy designs.
-  \item The IFE-GMM loop defers all diagnostic computation (Sargan, Hansen,
-    AR, Wald, Diff-Sargan) to the final iteration. This requires no
-    configuration on the user's part; it simply explains why per-iteration
-    console output stays lightweight.
+    with $T^2$ to growing linearly in $T$. Always consider
+    \texttt{collapse=True} for simulation-heavy designs.
 \end{itemize}
 
 \section{Worked examples}
 \label{sec:examples}
 
-The package ships two runnable scripts in \texttt{examples/}:
-\texttt{examples.py} (standard GMM, four specifications, on
-\texttt{df\_panel.csv}) and \texttt{ife\_exemples.py} (IFE-GMM, four
-specifications, on \texttt{df\_ife\_panel.csv}). Both are plain
-\texttt{python examples/<script>.py} runs and both end by exporting a
+The package ships a runnable script in \texttt{examples/}:
+\texttt{examples.py} (four specifications, on \texttt{df\_panel.csv}). It is
+a plain \texttt{python examples/examples.py} run and ends by exporting a
 \texttt{GMMStargazer} comparison table to \LaTeX{} and Word.
 
 \subsection{Standard GMM: \texttt{examples.py}}
@@ -932,98 +756,7 @@ validated individually, against a real Stata run or a fixed regression
 fixture, in the companion Methodological Note's Stata-fidelity and
 validation sections. This four-model comparison is itself a reproducible
 worked example rather than a line-by-line Stata replication. See
-Section~\ref{sec:ife} for IFE-GMM (an original extension with no Stata
-equivalent, exercised separately by the companion \texttt{ife\_exemples.py}
-script below) and Section~\ref{sec:panels} for Forward Orthogonal
-Deviations.}
-
-\subsection{IFE-GMM: \texttt{ife\_exemples.py}}
-
-\texttt{examples/ife\_exemples.py} is the companion script for the
-interactive-fixed-effects extension (Section~\ref{sec:ife}): it fits System
-GMM with IFE on the bundled \texttt{df\_ife\_panel.csv} dataset (built with
-a genuine multifactor error structure) across four specifications:
-
-\begin{longtable}{@{}p{0.08\linewidth}p{0.88\linewidth}@{}}
-\toprule
-\textbf{\#} & \textbf{Specification} \\
-\midrule
-\endhead
-1 & System GMM with IFE, one-step, fixed \texttt{r=2}. \\
-2 & System GMM with IFE, two-step, robust, small, fixed \texttt{r=2}
-  (Windmeijer-corrected). \\
-3 & System GMM with IFE, two-step, robust, small, \texttt{r='auto'}
-  (\texttt{r\_max=5}) -- automatic factor-count selection via
-  \texttt{plot\_factor\_selection} instead of a user-fixed \texttt{r}. \\
-4 & Model 2 + \texttt{collapse=True} + \texttt{bias\_correction=True}
-  (split-panel jackknife). \\
-\bottomrule
-\end{longtable}
-
-Table~\ref{tab:ifemodel} reproduces the actual \texttt{GMMStargazer} output
-of this script on the bundled dataset.
-
-\begin{table}[!htbp]
-\centering
-\caption{IFE-GMM comparison: actual output of \texttt{ife\_exemples.py} via
-\texttt{GMMStargazer}}
-\label{tab:ifemodel}
-\resizebox{\textwidth}{!}{%
-\begin{tabular}{l*4{c}}
-\toprule
- & \textbf{1-Step} & \textbf{2-Step Robust} & \textbf{Auto r} & \textbf{Bias Corrected} \\
-\midrule
-L1\_Growth & 0.5018*** & 0.5086*** & 0.5086*** & 0.5052*** \\
- & (63.305) & (45.774) & (45.774) & (45.925) \\
-\vspace{0.1cm} \\
-Capital & 1.2744*** & 1.3044*** & 1.3044*** & 1.3279*** \\
- & (52.492) & (32.996) & (32.996) & (19.132) \\
-\vspace{0.1cm} \\
-\_cons & -0.0093 & -0.0083 & -0.0083 & -0.0164 \\
- & (-0.557) & (-0.552) & (-0.552) & (-1.415) \\
-\vspace{0.1cm} \\
-\midrule
-Observations & 3800 & 3800 & 3800 & 3800 \\
-Number of groups & 200 & 200 & 200 & 200 \\
-Instruments & 379 & 379 & 379 & 39 \\
-\midrule
-AR(1) p-value & 0.000 & 0.000 & 0.000 & 0.000 \\
-AR(2) p-value & 0.858 & 0.847 & 0.847 & 0.980 \\
-Sargan p-value & 0.000 & 0.000 & 0.000 & 0.056 \\
-Hansen p-value & - & 1.000 & 1.000 & 0.037 \\
-Diff p-val: GMM instruments for levels & 0.000 & 1.000 & 1.000 & 0.640 \\
-\bottomrule
-\multicolumn{5}{l}{\textit{Note:} $^{*} p<0.1$; $^{**} p<0.05$; $^{***} p<0.01$. The $z$ (or $t$) statistics are reported in parentheses.} \\
-\end{tabular}%
-}
-\end{table}
-
-\note{Column 3 (\texttt{r='auto'}) reports the \emph{same} numbers as
-Column 2 (fixed \texttt{r=2}): on this dataset, both the ER
-\citep{AhnHorenstein2013} and $IC_{p2}$ \citep{BaiNg2002} criteria
-independently select $r=2$ (Figure~\ref{fig:factorselection}), matching the
-value used elsewhere in this table. Automatic selection therefore reproduces
-the fixed-\texttt{r} fit rather than diverging from it -- the expected
-outcome on a dataset built with a genuine two-factor structure.}
-
-\begin{figure}[tbp]
-\centering
-\includegraphics[width=0.85\textwidth]{figures/factor_selection.pdf}
-\caption{ER (Ahn-Horenstein) and $IC_{p2}$ (Bai-Ng) factor-count criteria
-for Model 3, as returned by
-\texttt{model3.plot\_factor\_selection(mode='graph')} on the bundled
-\texttt{df\_ife\_panel.csv} dataset. Both criteria peak/trough at $r=2$.}
-\label{fig:factorselection}
-\end{figure}
-
-\note{Models 1--3 (uncollapsed, 379 instruments) converge within the
-default \texttt{ife\_max\_iter=30}. Model 4 (\texttt{collapse=True}) hits
-the 30-iteration cap on this dataset -- the script prints
-\texttt{Warning: convergence not achieved after 30 iterations} and still
-returns the last iterate, per the convergence caveat of
-Section~\ref{sec:ifecaveats}. This behavior is a property of the bundled
-example itself, not a curated success case. Raise \texttt{ife\_max\_iter} if
-your own data needs a tighter convergence guarantee.}
+Section~\ref{sec:panels} for Forward Orthogonal Deviations.}
 
 \subsection{Bundled datasets}
 
@@ -1040,9 +773,6 @@ list_datasets()
 \texttt{df\_panel.csv} & Macro panel (Country/Year; Growth, Capital,
   Labor, Wage, Investment, Ide) used throughout the Quick Start and
   \texttt{examples.py}. \\
-\texttt{df\_ife\_panel.csv} & Panel with a genuine multifactor error
-  structure, used by \texttt{ife\_exemples.py} and for exercising
-  \texttt{r}/\texttt{r='auto'} generally. \\
 \bottomrule
 \end{longtable}
 

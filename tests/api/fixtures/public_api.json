@@ -1,0 +1,2168 @@
+{
+ "pyxtabond2": {
+  "GMMStargazer": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "models",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "model_names",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "to_latex": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filepath",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "to_word": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filepath",
+      "POSITIONAL_OR_KEYWORD",
+      "'stargazer_results.docx'"
+     ]
+    ]
+   }
+  },
+  "GMMStyle": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "variables",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "lag",
+      "POSITIONAL_OR_KEYWORD",
+      "(2, None)"
+     ],
+     [
+      "collapse",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "equation",
+      "POSITIONAL_OR_KEYWORD",
+      "'both'"
+     ]
+    ],
+    "__repr__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "IVStyle": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "variables",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "equation",
+      "POSITIONAL_OR_KEYWORD",
+      "'both'"
+     ]
+    ],
+    "__repr__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PanelData": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "df",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "id_col",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "time_col",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "__repr__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "__str__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_first_difference": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_fod": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_lag": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "lags",
+      "POSITIONAL_OR_KEYWORD",
+      "1"
+     ]
+    ],
+    "rebuild_fast": [
+     [
+      "reference",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "df_new",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "summary": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PyXtabond2": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "df",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "id_col",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "time_col",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "dep_var",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "x_vars",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "gmm_vars",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "iv_vars",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "model_type",
+      "POSITIONAL_OR_KEYWORD",
+      "'difference'"
+     ],
+     [
+      "twostep",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "robust",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "lag_limits_diff",
+      "POSITIONAL_OR_KEYWORD",
+      "(2, None)"
+     ],
+     [
+      "collapse",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "gmm",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "iv",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "orthogonal",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "small",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "h",
+      "POSITIONAL_OR_KEYWORD",
+      "3"
+     ],
+     [
+      "artests",
+      "POSITIONAL_OR_KEYWORD",
+      "2"
+     ],
+     [
+      "arlevels",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "cluster",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "__repr__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "__str__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "fit": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "summary": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PyXtabond2Results": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "beta",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "se",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "engine",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "diag",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "x_names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "dep_var",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "model_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "step_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "gmm_vars",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "iv_vars",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "lag_limits",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "collapse",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "orthogonal",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "id_col",
+      "POSITIONAL_OR_KEYWORD",
+      "<class 'str'>"
+     ],
+     [
+      "time_col",
+      "POSITIONAL_OR_KEYWORD",
+      "<class 'str'>"
+     ]
+    ],
+    "__repr__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "__str__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "summary": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "to_latex": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filepath",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "full_output",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ]
+    ],
+    "to_word": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filepath",
+      "POSITIONAL_OR_KEYWORD",
+      "'xtabond2_results.docx'"
+     ],
+     [
+      "full_output",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ]
+    ]
+   }
+  },
+  "__version__": {
+   "kind": "value"
+  },
+  "list_datasets": {
+   "kind": "function",
+   "signature": []
+  },
+  "load_dataset": {
+   "kind": "function",
+   "signature": [
+    [
+     "name",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ]
+  }
+ },
+ "pyxtabond2.data_utils": {
+  "PanelData": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "df",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "id_col",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "time_col",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "__repr__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "__str__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_first_difference": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_fod": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_lag": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "lags",
+      "POSITIONAL_OR_KEYWORD",
+      "1"
+     ]
+    ],
+    "rebuild_fast": [
+     [
+      "reference",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "df_new",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "summary": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "scatter_to_grid": {
+   "kind": "function",
+   "signature": [
+    [
+     "vals",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "t_off",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "T_span",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ]
+  }
+ },
+ "pyxtabond2.diagnostics": {
+  "GMMEngine": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "y",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "X",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "Z",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "group_ids",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "is_level",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "small",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "orthogonal",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "t_index",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "T_span",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "y_lvl",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "X_lvl",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "check_rank",
+      "POSITIONAL_OR_KEYWORD",
+      "True"
+     ],
+     [
+      "group_structure",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "h",
+      "POSITIONAL_OR_KEYWORD",
+      "3"
+     ],
+     [
+      "artests",
+      "POSITIONAL_OR_KEYWORD",
+      "2"
+     ],
+     [
+      "arlevels",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "cluster_ids",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "estimate_one_step": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "estimate_two_step_robust": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_diagnostics": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_wald_test": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "compute_diff_sargan_tests": {
+   "kind": "function",
+   "signature": [
+    [
+     "engine",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "model_type",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "iv_vars",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "twostep",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "robust",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "small",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "orthogonal",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "stat_full_c",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "df_full_c",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "h",
+     "KEYWORD_ONLY",
+     "3"
+    ]
+   ]
+  }
+ },
+ "pyxtabond2.engine": {
+  "GMMEngine": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "y",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "X",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "Z",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "group_ids",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "is_level",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "small",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "orthogonal",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "t_index",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "T_span",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "y_lvl",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "X_lvl",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "check_rank",
+      "POSITIONAL_OR_KEYWORD",
+      "True"
+     ],
+     [
+      "group_structure",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "h",
+      "POSITIONAL_OR_KEYWORD",
+      "3"
+     ],
+     [
+      "artests",
+      "POSITIONAL_OR_KEYWORD",
+      "2"
+     ],
+     [
+      "arlevels",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "cluster_ids",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "estimate_one_step": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "estimate_two_step_robust": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_diagnostics": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_wald_test": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "scatter_to_grid": {
+   "kind": "function",
+   "signature": [
+    [
+     "vals",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "t_off",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "T_span",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ]
+  }
+ },
+ "pyxtabond2.estimator": {
+  "GMMEngine": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "y",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "X",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "Z",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "group_ids",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "is_level",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "small",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "orthogonal",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "t_index",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "T_span",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "y_lvl",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "X_lvl",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "check_rank",
+      "POSITIONAL_OR_KEYWORD",
+      "True"
+     ],
+     [
+      "group_structure",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "h",
+      "POSITIONAL_OR_KEYWORD",
+      "3"
+     ],
+     [
+      "artests",
+      "POSITIONAL_OR_KEYWORD",
+      "2"
+     ],
+     [
+      "arlevels",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "cluster_ids",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "estimate_one_step": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "estimate_two_step_robust": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_diagnostics": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_wald_test": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PanelData": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "df",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "id_col",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "time_col",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "__repr__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "__str__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_first_difference": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_fod": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_lag": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "lags",
+      "POSITIONAL_OR_KEYWORD",
+      "1"
+     ]
+    ],
+    "rebuild_fast": [
+     [
+      "reference",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "df_new",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "summary": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PyXtabond2": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "df",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "id_col",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "time_col",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "dep_var",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "x_vars",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "gmm_vars",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "iv_vars",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "model_type",
+      "POSITIONAL_OR_KEYWORD",
+      "'difference'"
+     ],
+     [
+      "twostep",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "robust",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "lag_limits_diff",
+      "POSITIONAL_OR_KEYWORD",
+      "(2, None)"
+     ],
+     [
+      "collapse",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "gmm",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "iv",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "orthogonal",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "small",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "h",
+      "POSITIONAL_OR_KEYWORD",
+      "3"
+     ],
+     [
+      "artests",
+      "POSITIONAL_OR_KEYWORD",
+      "2"
+     ],
+     [
+      "arlevels",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "cluster",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "__repr__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "__str__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "fit": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "summary": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "PyXtabond2Results": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "beta",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "se",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "engine",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "diag",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "x_names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "dep_var",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "model_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "step_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "gmm_vars",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "iv_vars",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "lag_limits",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "collapse",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "orthogonal",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "id_col",
+      "POSITIONAL_OR_KEYWORD",
+      "<class 'str'>"
+     ],
+     [
+      "time_col",
+      "POSITIONAL_OR_KEYWORD",
+      "<class 'str'>"
+     ]
+    ],
+    "__repr__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "__str__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "summary": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "to_latex": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filepath",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "full_output",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ]
+    ],
+    "to_word": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filepath",
+      "POSITIONAL_OR_KEYWORD",
+      "'xtabond2_results.docx'"
+     ],
+     [
+      "full_output",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ]
+    ]
+   }
+  },
+  "SystemGMMBuilder": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "panel",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "build_iv_instruments": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "include_in_diff",
+      "POSITIONAL_OR_KEYWORD",
+      "True"
+     ],
+     [
+      "include_in_level",
+      "POSITIONAL_OR_KEYWORD",
+      "True"
+     ],
+     [
+      "orthogonal",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ]
+    ],
+    "build_system_instruments": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "lag_limits_diff",
+      "POSITIONAL_OR_KEYWORD",
+      "(2, None)"
+     ],
+     [
+      "collapse",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ]
+    ]
+   }
+  },
+  "compute_diff_sargan_tests": {
+   "kind": "function",
+   "signature": [
+    [
+     "engine",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "model_type",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "iv_vars",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "twostep",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "robust",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "small",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "orthogonal",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "stat_full_c",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "df_full_c",
+     "KEYWORD_ONLY",
+     null
+    ],
+    [
+     "h",
+     "KEYWORD_ONLY",
+     "3"
+    ]
+   ]
+  },
+  "normalize_gmm_styles": {
+   "kind": "function",
+   "signature": [
+    [
+     "gmm_vars",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "lag_limits_diff",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "collapse",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "gmm_styles",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ]
+  },
+  "normalize_iv_styles": {
+   "kind": "function",
+   "signature": [
+    [
+     "iv_vars",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "iv_styles",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ]
+  },
+  "scatter_to_grid": {
+   "kind": "function",
+   "signature": [
+    [
+     "vals",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "t_off",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "T_span",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ]
+  }
+ },
+ "pyxtabond2.exporter": {
+  "GMMStargazer": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "models",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "model_names",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "to_latex": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filepath",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ]
+    ],
+    "to_word": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filepath",
+      "POSITIONAL_OR_KEYWORD",
+      "'stargazer_results.docx'"
+     ]
+    ]
+   }
+  }
+ },
+ "pyxtabond2.gmm_builder": {
+  "PanelData": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "df",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "id_col",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "time_col",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "__repr__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "__str__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_first_difference": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_fod": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "get_lag": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "lags",
+      "POSITIONAL_OR_KEYWORD",
+      "1"
+     ]
+    ],
+    "rebuild_fast": [
+     [
+      "reference",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "df_new",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "summary": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "SystemGMMBuilder": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "panel",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "build_iv_instruments": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "include_in_diff",
+      "POSITIONAL_OR_KEYWORD",
+      "True"
+     ],
+     [
+      "include_in_level",
+      "POSITIONAL_OR_KEYWORD",
+      "True"
+     ],
+     [
+      "orthogonal",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ]
+    ],
+    "build_system_instruments": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "var_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "lag_limits_diff",
+      "POSITIONAL_OR_KEYWORD",
+      "(2, None)"
+     ],
+     [
+      "collapse",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ]
+    ]
+   }
+  },
+  "scatter_to_grid": {
+   "kind": "function",
+   "signature": [
+    [
+     "vals",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "t_off",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "T_span",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ]
+  }
+ },
+ "pyxtabond2.load_data": {
+  "list_datasets": {
+   "kind": "function",
+   "signature": []
+  },
+  "load_dataset": {
+   "kind": "function",
+   "signature": [
+    [
+     "name",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ]
+  }
+ },
+ "pyxtabond2.results": {
+  "PyXtabond2Results": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "beta",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "se",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "engine",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "diag",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "x_names",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "dep_var",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "model_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "step_name",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "gmm_vars",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "iv_vars",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "lag_limits",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "collapse",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "orthogonal",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "id_col",
+      "POSITIONAL_OR_KEYWORD",
+      "<class 'str'>"
+     ],
+     [
+      "time_col",
+      "POSITIONAL_OR_KEYWORD",
+      "<class 'str'>"
+     ]
+    ],
+    "__repr__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "__str__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "summary": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ],
+    "to_latex": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filepath",
+      "POSITIONAL_OR_KEYWORD",
+      "None"
+     ],
+     [
+      "full_output",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ]
+    ],
+    "to_word": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "filepath",
+      "POSITIONAL_OR_KEYWORD",
+      "'xtabond2_results.docx'"
+     ],
+     [
+      "full_output",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ]
+    ]
+   }
+  }
+ },
+ "pyxtabond2.specs": {
+  "GMMStyle": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "variables",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "lag",
+      "POSITIONAL_OR_KEYWORD",
+      "(2, None)"
+     ],
+     [
+      "collapse",
+      "POSITIONAL_OR_KEYWORD",
+      "False"
+     ],
+     [
+      "equation",
+      "POSITIONAL_OR_KEYWORD",
+      "'both'"
+     ]
+    ],
+    "__repr__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "IVStyle": {
+   "kind": "class",
+   "methods": {
+    "__init__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "variables",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ],
+     [
+      "equation",
+      "POSITIONAL_OR_KEYWORD",
+      "'both'"
+     ]
+    ],
+    "__repr__": [
+     [
+      "self",
+      "POSITIONAL_OR_KEYWORD",
+      null
+     ]
+    ]
+   }
+  },
+  "normalize_gmm_styles": {
+   "kind": "function",
+   "signature": [
+    [
+     "gmm_vars",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "lag_limits_diff",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "collapse",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "gmm_styles",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ]
+  },
+  "normalize_iv_styles": {
+   "kind": "function",
+   "signature": [
+    [
+     "iv_vars",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ],
+    [
+     "iv_styles",
+     "POSITIONAL_OR_KEYWORD",
+     null
+    ]
+   ]
+  }
+ }
+}

@@ -75,7 +75,7 @@ divergence) — that would point to a fresh regression.
 Added after discovering `estimator.py::_fit_base` crashed outright
 (`IndexError: boolean index did not match indexed array along axis 0`) the
 instant any single individual was missing even one `(id, time)` row —
-boundary or interior, either model type, with or without IFE-GMM. Fixed
+boundary or interior, either model type. Fixed
 across `data_utils.py` (gap-aware lag/diff), `estimator.py` (the crash
 itself, by indexing the instrument block by absolute time offset instead of
 local row position), and `engine.py::compute_ar` (the AR(l) test had its own,

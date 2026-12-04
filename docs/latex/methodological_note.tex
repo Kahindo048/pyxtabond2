@@ -44,7 +44,7 @@
 \newcommand{\warn}[1]{\par\medskip\noindent\fbox{\begin{minipage}{0.96\linewidth}\small\textbf{Caution.} #1\end{minipage}}\medskip}
 \newcommand{\bigO}{O}
 
-\title{\textbf{PyXtabond2 Methodological Note}\\[0.4em]\Large GMM Theory, the IFE-GMM Extension, and Validation Against Stata's \texttt{xtabond2}}
+\title{\textbf{PyXtabond2 Methodological Note}\\[0.4em]\Large GMM Theory and Validation Against Stata's \texttt{xtabond2}}
 \author{Frederick Kahindo}
 \date{Version 0.0.4\\ \today}
 
@@ -62,12 +62,7 @@ the small-sample degrees-of-freedom corrections, each tied explicitly to the
 corresponding construction in Stata's \texttt{xtabond2.mata}
 \citep{Roodman2009a}. Section~\ref{sec:diag} derives the Sargan/Hansen,
 Difference-in-Sargan/Hansen, and Arellano-Bond AR($\ell$) test statistics.
-Section~\ref{sec:ife} derives \emph{IFE-GMM}, an original extension not
-present in \texttt{xtabond2}: an iterative, PCA-based estimator for dynamic
-panels contaminated by interactive fixed effects \citep{Bai2009}, combining
-automatic factor-count selection \citep{BaiNg2002, AhnHorenstein2013}, a
-profile-GMM defactoring loop \citep{HongSuJiang2022}, and a split-panel
-jackknife bias correction \citep{DhaeneJochmans2015}. Section~\ref{sec:val} reports, in full, the findings of two validation
+Section~\ref{sec:val} reports, in full, the findings of two validation
 passes conducted against \texttt{xtabond2.mata} and a real Stata run,
 alongside every confirmed-correct result and every documented, unresolved
 limitation.
@@ -85,10 +80,9 @@ The companion \emph{User Manual} documents every \pkg{} option practically:
 what it does, its Stata equivalent, and how to use it. This note instead
 derives \emph{why} each computation is what it is, at the level of detail
 needed to audit the implementation against its econometric sources. It is
-organized in three parts: (i) the standard dynamic panel GMM machinery
+organized in two parts: (i) the standard dynamic panel GMM machinery
 (Sections~\ref{sec:gmm}--\ref{sec:diag}), present in Stata's \texttt{xtabond2}
-and reproduced by \pkg{}; (ii) IFE-GMM (Section~\ref{sec:ife}), the package's
-original extension, absent from \texttt{xtabond2}; and (iii) a full
+and reproduced by \pkg{}; and (ii) a full
 validation account (Sections~\ref{sec:val}--\ref{sec:limitations}) --
 confirmed-correct results and unresolved limitations documented rather than
 silently assumed away.
@@ -102,10 +96,7 @@ $p\times1$ coefficient vector, $\eta_i$ an unobserved time-invariant effect,
 $\varepsilon_{it}$ an idiosyncratic shock. $\Delta$ denotes the first-difference
 operator, $Z_i$ the instrument matrix for unit $i$ (stacked across units as
 $Z$), $W$ a GMM weighting matrix. $H$ denotes a GLS-type covariance-structure
-matrix (Stata's \texttt{h()}). For IFE-GMM, $\lambda_i$ ($r\times1$) is a
-factor-loading vector, $F_t$ ($r\times1$) a common-factor vector, with
-$\Lambda=(\lambda_1,\dots,\lambda_N)'$ ($N\times r$) and
-$F=(F_1,\dots,F_T)'$ ($T\times r$).
+matrix (Stata's \texttt{h()}).
 
 \section{The Standard Dynamic Panel GMM Estimator}
 \label{sec:gmm}
@@ -397,8 +388,7 @@ factors, matching \texttt{xtabond2.mata} lines 562--566 exactly:
     \dfrac{N_{\mathrm{obs}}-1}{N_{\mathrm{obs}}-k}\times q_{\mathrm{cl}} & \text{one-step-robust, two-step (robust or not)}
   \end{cases}
 \]
-where $k$ is the regressor count (net of the IFE-GMM incidental-parameter
-penalty, Section~\ref{sec:dfpca}), and
+where $k$ is the regressor count, and
 \[
   q_{\mathrm{cl}} = \begin{cases}
     1 & \texttt{cluster()} \text{ induces a partition different from the panel id}\\
@@ -527,273 +517,15 @@ $\mathrm{Wald}/k_{\mathrm{indep}}\sim F_{k_{\mathrm{indep}},\,\mathrm{df}_{\math
 under \texttt{small=True} or $\mathrm{Wald}\sim\chi^2_{k_{\mathrm{indep}}}$
 otherwise.
 
-\section{IFE-GMM: An Original Extension for Interactive Fixed Effects}
-\label{sec:ife}
-
-\subsection{Motivation}
-
-Sections~\ref{sec:gmm}--\ref{sec:diag} assume $\varepsilon_{it}$ is
-idiosyncratic conditional on $\eta_i$. If the true error instead has an
-\emph{interactive fixed effects} (multifactor) structure,
-\begin{equation}
-  u_{it} = \lambda_i'F_t + \varepsilon_{it}, \label{eq:ife}
-\end{equation}
-with $\lambda_i$ a unit-specific loading on a common, possibly
-time-correlated shock $F_t$ \citep{Bai2009}, and if $F_t$ is correlated with
-the regressors (a common macro shock driving both $x_{it}$ and $y_{it}$,
-for instance), then $\lambda_i'F_t$ acts as an omitted, regressor-correlated
-term that first-differencing/FOD does \emph{not} remove (differencing
-eliminates the time-\emph{invariant} $\eta_i$, not the time-\emph{varying}
-$F_t$). Standard GMM applied to \eqref{eq:model} in the presence of
-\eqref{eq:ife} is therefore inconsistent. Note that \eqref{eq:ife}
-\emph{nests} the additive fixed-effects case as the special case $r=1$,
-$\lambda_i\equiv1$: it is a strict generalization, not a different model
-class \citep[Section 1]{Bai2009}.
-
-\subsection{\texorpdfstring{Identification: the $r^2$ restrictions}{Identification: the r-squared restrictions}}
-\label{sec:identification}
-
-$\Lambda F'=\Lambda AA^{-1}F'$ for any invertible $r\times r$ $A$, so
-$(\Lambda,F)$ is unidentified without normalizing restrictions. Since an
-invertible $r\times r$ matrix has $r^2$ free elements, exactly $r^2$
-restrictions are needed \citep[Section 3.1]{Bai2009}. Two standard sets
-jointly deliver this and uniquely determine $(\Lambda,F)$ given the product
-$\Lambda F'$:
-\[
-  F'F/T = I_r \quad (r(r+1)/2\text{ restrictions, symmetry}),\qquad
-  \Lambda'\Lambda = \text{diagonal} \quad (r(r-1)/2\text{ restrictions}),
-\]
-summing to $r(r+1)/2+r(r-1)/2=r^2$ exactly. \pkg{}'s IFE-GMM loop
-(\texttt{ife.py}) enforces $F'F/T=I_r$ directly by construction (factors are
-extracted as the top-$r$ right singular vectors of the residual matrix,
-rescaled by $\sqrt{T}$: \texttt{F = Vt[:r,:].T * sqrt(n\_times)}), which is
-sufficient for its purposes -- the estimator's target is $\beta$, for which
-only the \emph{column space} of $F$ (not the individual loadings) matters,
-so the $\Lambda'\Lambda$-diagonal restriction is not separately imposed.
-
-\subsection{\texorpdfstring{Defactoring: the projection matrix $M_F$}{Defactoring: the projection matrix M\_F}}
-
-Given $\beta$, the residual $W_i=Y_i-X_i\beta$ follows the pure factor model
-$W_i=F\lambda_i+\varepsilon_i$ \citep[eq.\ 9]{Bai2009}. Concentrating out
-$\Lambda=W'F/T$ from the least-squares objective yields, for a candidate
-$F$, the projection
-\begin{equation}
-  M_F = I_T - F(F'F)^{-1}F' = I_T - FF'/T, \label{eq:mf}
-\end{equation}
-\citep[Section 3.2]{Bai2009} with $M_FW_i=M_F\varepsilon_i$ (the factor
-component is exactly annihilated). $F$ itself is recovered as the top-$r$
-eigenvectors (scaled by $\sqrt T$) of $\sum_iW_iW_i' = WW'$, i.e.\ via SVD of
-the residual matrix -- exactly \texttt{ife.py}'s
-\texttt{U, S, Vt = svd(E\_mat); F = Vt[:r,:].T * sqrt(n\_times)}, and
-\eqref{eq:mf} is exactly \texttt{M\_F = np.eye(n\_times) - (F @ F.T) / n\_times}.
-Bai's own baseline iteration alternates
-$\hat\beta(F,\Lambda)=\left(\sum_iX_i'X_i\right)^{-1}\sum_iX_i'(Y_i-F\lambda_i)$
-(ordinary least squares, given the factor structure) with re-extracting
-$(F,\Lambda)$ from the implied pure-factor residuals.
-
-\subsection{From least squares to profile GMM}
-
-Bai's baseline update for $\beta$ is OLS, valid when $X_{it}$ is (conditional
-on the factors) exogenous. In a \emph{dynamic} panel, $X_{it}$ includes
-$y_{i,t-1}$, mechanically endogenous even after defactoring -- OLS on
-defactored data would reproduce the Nickell-type bias
-(Section~\ref{sec:gmm}) all over again. \citet{HongSuJiang2022} generalize
-Bai's scheme by replacing the OLS update with a GMM update using
-\emph{defactored instruments}: given $F$ (hence $M_F$), project $Y$, $X$,
-\emph{and} $Z$ onto $M_F$'s column space and re-run standard GMM
-(Section~\ref{sec:onetwostep}) on the projected data. They note (their eq.\
-2.8) that substituting the \emph{estimated} loadings $\hat\lambda_i$
-directly into a per-unit defactoring is a tempting "naive" alternative, but
-complicates the asymptotic analysis; their recommended construction (their
-eq.\ 2.9) is instead to defactor with the \emph{projection} $M_F$ applied
-uniformly, exactly as in \eqref{eq:mf} -- precisely \texttt{ife.py}'s choice:
-\texttt{Y\_proj = Y\_mat @ M\_F}, and likewise for every column of $X$ and
-every GMM/IV-instrumented variable, \emph{before} the GMM engine ever sees
-the data for that iteration.
-
-\subsection{The iterative algorithm}
-\label{sec:ifealgo}
-
-\begin{enumerate}[nosep]
-  \item \textbf{Initialize.} $\hat\beta^{(0)}\leftarrow$ plain GMM on the
-    raw (non-defactored) data (Section~\ref{sec:onetwostep}).
-  \item \textbf{Residuals.} $\hat u_{it}^{(m)} = y_{it}-x_{it}'\hat\beta^{(m)}$,
-    reshaped into an $N\times T$ matrix $\hat U^{(m)}$.
-  \item \textbf{Factors.} $F^{(m)}\leftarrow\sqrt{T}\times$(top-$r$ right
-    singular vectors of $\hat U^{(m)}$); $M_F^{(m)}$ via \eqref{eq:mf}.
-  \item \textbf{Project.} $\tilde Y^{(m)}=YM_F^{(m)}$, $\tilde
-    X^{(m)}_{\cdot,j}=X_{\cdot,j}M_F^{(m)}$ for every regressor $j$, and
-    likewise for every GMM-style/IV-style variable feeding the instrument
-    matrix.
-  \item \textbf{Re-estimate.} $\hat\beta^{(m+1)}\leftarrow$ GMM on
-    $(\tilde Y^{(m)},\tilde X^{(m)},\tilde Z^{(m)})$.
-  \item \textbf{Converge?} If $\sum_j|\hat\beta^{(m+1)}_j-\hat\beta^{(m)}_j|<\tau$
-    (\texttt{ife\_tol}, default $10^{-5}$), stop; else repeat from step 2, up to
-    \texttt{ife\_max\_iter} (default 30) iterations.
-\end{enumerate}
-Diagnostics (Section~\ref{sec:diag}) are computed only once, on the final
-converged fit -- they are unnecessary at intermediate iterations, where only
-$\hat\beta^{(m)}$ feeds the next step (an optimization exploited in the
-package's performance work, orthogonal to the econometrics documented here).
-
-\paragraph{Missing panel cells.} $\hat U^{(m)}$ can contain undefined
-entries for two distinct reasons that leave the same kind of hole: a
-genuinely unbalanced panel (an $(i,t)$ observation absent from the data),
-or simply a regressor's lag-truncated first observation per unit (present
-in the data, but with an undefined residual). Rather than a separate
-imputation pass, each such cell is filled from the \emph{previous}
-iteration's own rank-$r$ reconstruction of $\hat U$ -- $U_{\cdot,1:r}\,
-\mathrm{diag}(S_{1:r})\,V_{\cdot,1:r}'$ from that iteration's SVD, or the
-cross-sectional mean on the very first iteration, before any reconstruction
-exists -- before the SVD in step 3 above. The outer loop already
-alternates between a factor-structure estimate and a data reconstruction
-the same way an EM algorithm would, so no nested imputation loop is
-needed. \pkg{} prints a one-time, informational console notice the first
-time this triggers per fit; it does not alter the structure of the
-returned result (Section~\ref{sec:limitations} discusses the caveat this
-raises under heavy missingness).
-
-\subsection{Convergence}
-\label{sec:convergence}
-
-\citet{HongSuJiang2022} prove a \emph{contraction mapping} property for
-exactly the update in Section~\ref{sec:ifealgo}: iterating converges quickly
-to the true $\beta$ \emph{provided the starting value $\hat\beta^{(0)}$ is
-already consistent under interactive fixed effects}. They obtain such a
-starting value via a dedicated nuclear-norm-regularized (NNR) estimator.
-\pkg{}'s loop instead starts from plain, non-defactored GMM
-(Section~\ref{sec:ifealgo}, step 1) -- \emph{not} guaranteed consistent when
-factors are strong, since plain GMM is exactly the estimator IFE-GMM exists
-to correct. Citing the iterative estimator they compare against
-\citep[Jiang et al.\ 2021, as discussed in][]{HongSuJiang2022}: "the
-asymptotic properties of \dots iterative estimators depend on the initial
-estimator, the population structure and the iterative steps, and they may
-not be consistent if the initial estimators are inconsistent." \pkg{} does
-not implement an NNR (or other factor-consistent) starting point; empirical
-convergence should be read as a favourable sign, not a proof of correctness,
-particularly when factor loadings are large relative to $\varepsilon$'s
-scale.
-
-\subsection{Factor-number selection}
-\label{sec:factorselect}
-
-When \texttt{r='auto'} is used, \pkg{}'s factor-count routine
-(\texttt{numfac.estimate\_num\_factors}, a direct port of Stata's
-\texttt{xtnumfac.ado}) computes, from the plain-GMM
-residual matrix $E$ ($N\times T$, or its EM-PCA imputation if unbalanced) and
-its singular values $S_1\ge\dots\ge S_{\min(N,T)}$, $\mu_j=S_j^2/(NT)$:
-
-\paragraph{Bai \& Ng (2002) $IC_{p2}$.} With
-$V(k)=\frac1{NT}\sum_{j>k}\mu_j$ (residual variance after removing $k$
-factors) and $V(0)=\overline{E^2}$,
-\[
-  IC_{p2}(k) = \ln V(k) + k\cdot\frac{N+T}{NT}\ln\big(\min(N,T)\big),
-  \qquad \hat r_{IC} = \arg\min_{k\ge1} IC_{p2}(k).
-\]
-
-\paragraph{Ahn \& Horenstein (2013) eigenvalue ratio (ER).}
-\[
-  ER(k) = \frac{\mu_{k-1}}{\mu_k}\quad(k\ge1),
-  \qquad
-  ER(0) = \frac{V(0)/\ln(\min(N,T))}{\mu_1}\quad(\text{the "\texttt{mockEV}" device}),
-\]
-\[
-  \hat r_{ER}=\arg\max_{k\ge0}\ ER(k).
-\]
-The \texttt{mockEV} term stands in for a "zeroth eigenvalue", the specific
-device that lets $\hat r_{ER}=0$ be a reachable outcome -- concluding "no
-factor structure" -- which $IC_{p2}$ cannot do on its own. \pkg{} reports
-$\hat r_{ER}$ as the default automatic choice (\texttt{fac\_results['best\_er']}),
-alongside $IC_{p2}$ for comparison, matching \texttt{xtnumfac}'s own
-reported preference.
-
-\subsection{Split-panel jackknife bias correction}
-\label{sec:jackknife}
-
-Any estimator with an $\bigO(1/T)$ asymptotic bias term, $\hat\beta(T) =
-\beta_0 + B/T + o_p(1/T)$, can be bias-corrected by exploiting how that bias
-scales with $T$: splitting the sample into two halves of length $T/2$ gives
-$\hat\beta(T/2)=\beta_0+2B/T+o_p(1/T)$ for each half, so
-\[
-  2\hat\beta(T) - \tfrac12\left(\hat\beta_{t\le\bar t}(T/2)+\hat\beta_{t>\bar t}(T/2)\right)
-    = \beta_0 + \left(2\cdot\tfrac{B}{T}-\tfrac12\cdot2\cdot\tfrac{2B}{T}\right) + o_p(1/T)
-    = \beta_0 + o_p(1/T),
-\]
-cancelling the leading bias term exactly -- the classical
-Quenouille/Tukey jackknife idea, applied along the \emph{time} dimension
-(appropriate here since the bias is specifically $\bigO(1/T)$, an
-incidental-parameter-style artifact of estimating $T$-growing factor
-structure alongside $\beta$, not an $\bigO(1/N)$ phenomenon). \citet{DhaeneJochmans2015}
-formalize exactly this split-panel jackknife for fixed-effect models with an
-incidental-parameter bias, with the $g=2$ case of their general
-$g$-way-split estimator (their eq.\ 2.3) being precisely
-\begin{equation}
-  \hat\beta_{\mathrm{BC}} = 2\hat\beta_{\mathrm{full}}
-    - \tfrac12\left(\hat\beta_{t\le\bar t}+\hat\beta_{t>\bar t}\right), \label{eq:jackknife}
-\end{equation}
-matching \texttt{ife.py}'s \texttt{bias\_correction=True} computation
-verbatim, with $\bar t$ the midpoint time period, and each half-panel
-estimate obtained by re-running the \emph{entire} IFE-GMM loop
-(Section~\ref{sec:ifealgo}) on that half, warm-started from the full-panel
-$\hat\beta$ (\texttt{beta\_warm\_start}) to avoid re-solving from a cold
-start on a shorter, noisier sub-panel.
-
-\subsection{Asymptotic theory: variance vs.\ bias}
-\label{sec:asymptotics}
-
-\citet[Theorem 3.4]{HongSuJiang2022} characterize both the asymptotic
-variance and bias of exactly the iterative estimator of
-Section~\ref{sec:ifealgo}. Two results matter directly for \pkg{}'s design:
-
-\begin{enumerate}[nosep]
-  \item The estimator's asymptotic \emph{variance} coincides, to leading
-    order, with plain GMM's variance evaluated at the (unknown) true
-    factors -- no additional term for the sampling uncertainty of the
-    \emph{estimated} factors is needed. This validates \pkg{}'s practice of
-    reporting the plain GMM sandwich/Windmeijer-corrected variance
-    (Section~\ref{sec:windmeijer}) computed on the \emph{converged,
-    projected} data, with no IFE-specific variance adjustment.
-  \item The estimator's asymptotic \emph{bias}, in contrast, has three
-    non-zero terms in general (analogous to Bai's own $B$/$C$ bias terms for
-    the additive-effects incidental-parameter problem), vanishing only under
-    special cases: strictly exogenous instruments, no cross-sectional
-    heteroskedasticity, and no serial correlation/heteroskedasticity in
-    $\varepsilon_{it}$. These do not hold in general dynamic-panel
-    applications (the entire point of instrumenting is to accommodate
-    endogenous/predetermined regressors).
-\end{enumerate}
-Together, these results relocate the practical risk of using IFE-GMM without
-bias correction (i.e.\ leaving \texttt{bias\_correction=True} unset): it is a risk to the
-\emph{point estimate}, not (to leading order) to the reported standard
-error -- exactly the split-panel jackknife of Section~\ref{sec:jackknife}'s
-target. \texttt{bias\_correction=True} is therefore recommended whenever
-point estimates (not just significance tests) are of interest, at roughly
-double the computational cost (two additional half-panel IFE-GMM loops).
-
-\subsection{Incidental-parameter degrees-of-freedom penalty}
-\label{sec:dfpca}
-
-Estimating $r$ factors and $N+T$ loadings/factors alongside $\beta$ consumes
-degrees of freedom beyond $k$ (the regressor count). \pkg{} applies the
-penalty \texttt{df\_pca} $=r(N_{\mathrm{groups}}+T_{\mathrm{span}}-r)$
-wherever Stata's own small-sample corrections subtract $k$
-(Sections~\ref{sec:qc},~\ref{sec:artests}), matching the standard
-incidental-parameter count for \eqref{eq:ife} under the
-Section~\ref{sec:identification} restrictions: $N\times r+T\times r$
-loading/factor elements, less the $r^2$ identifying restrictions -- i.e.\
-exactly the parameter count implied by \citet[p.\ 1235]{Bai2009}'s own
-identification argument, re-derived in Section~\ref{sec:identification}.
-
 \section{Validation Methodology}
 \label{sec:val}
 
 Two independent evidence sources underlie every claim in this note:
 
 \begin{enumerate}[nosep]
-  \item \textbf{Line-by-line audit against \texttt{xtabond2.mata}} (and,
-    for IFE-GMM's factor-selection step, \texttt{xtnumfac.ado}) -- the
-    actual Mata source of Stata's \texttt{xtabond2}/\texttt{xtnumfac}
-    commands (the \texttt{.ado} files are thin dispatch wrappers; all
+  \item \textbf{Line-by-line audit against \texttt{xtabond2.mata}} -- the
+    actual Mata source of Stata's \texttt{xtabond2}
+    command (the \texttt{.ado} files are thin dispatch wrappers; all
     matrix algebra lives in \texttt{.mata}), read directly rather than
     inferred from documentation.
   \item \textbf{A real Stata run} of a consolidated do-file, with
@@ -814,7 +546,7 @@ considered complete.
 \subsection{Unbalanced panels: validation status}
 \label{sec:unbalanced}
 
-Both the standard GMM engine and IFE-GMM support panels with missing
+The GMM engine supports panels with missing
 $(i,t)$ rows -- interior gaps, late-starting units, and early attrition --
 mirroring \texttt{xtabond2.mata}'s own dense-grid (\texttt{Fill}) handling
 of unbalanced data, rather than requiring the caller to pre-densify the
@@ -863,22 +595,12 @@ been independently re-run against Stata for that specific boundary case
   \item[\texttt{GMMStyle}/\texttt{IVStyle}] Stata's further
     \texttt{passthru}, \texttt{mz}, and \texttt{split} suboptions of
     \texttt{gmm()}/\texttt{iv()} are not implemented.
-  \item[IFE-GMM convergence] Not guaranteed from an inconsistent starting
-    point (Section~\ref{sec:convergence}).
-  \item[IFE-GMM point-estimate bias] Present without
-    \texttt{bias\_correction=True} (Section~\ref{sec:asymptotics}).
   \item[Unbalanced panels: attrition] Interior gaps and late-starting units
     are cross-checked against a real Stata run to 6 decimal places
     (Section~\ref{sec:unbalanced}); end-of-panel attrition is validated
     internally only (no exception; finite inference across all three
     AR-test weighting branches) but not yet against an independent Stata
     run for that specific case.
-  \item[IFE-GMM imputation under heavy missingness] Missing panel cells
-    feeding the defactoring loop (Section~\ref{sec:ifealgo}) are filled
-    from the model's own evolving rank-$r$ reconstruction -- reliable for
-    light-to-moderate missingness, but not independently stress-tested for
-    panels with a large missing fraction, where this circularity could
-    compound the convergence caveat of Section~\ref{sec:convergence}.
 \end{description}
 
 \section{Conclusion}
@@ -887,14 +609,7 @@ been independently re-run against Stata for that specific boundary case
 to the precision demonstrated in Section~\ref{sec:val}, with every
 remaining discrepancy from Stata specifically isolated to two documented,
 narrow regimes (Section~\ref{sec:limitations}) rather than left as an
-unexamined risk. Its original IFE-GMM extension is grounded, term for term,
-in \citet{Bai2009}'s interactive-fixed-effects model,
-\citet{HongSuJiang2022}'s profile-GMM generalization to endogenous
-regressors, and \citet{DhaeneJochmans2015}'s bias correction, with the two
-places its practical implementation departs from the cleanest available
-theory (the starting point for iteration; the default of
-\texttt{bias\_correction=False}) documented as open questions for the user
-to weigh, not settled by fiat. Together with the companion User Manual, this
+unexamined risk. Together with the companion User Manual, this
 note is intended to let a user or reviewer verify any single reported number
 back to its exact econometric source.
 

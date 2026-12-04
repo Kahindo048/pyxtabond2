@@ -9,8 +9,6 @@ Usage
     python stata_validation/export_dataset.py
 """
 
-import pandas as pd
-
 from pyxtabond2 import PanelData, load_dataset
 
 df = load_dataset("df_panel.csv")
@@ -29,5 +27,7 @@ df_ready["region_id"] = df_ready["Country"].map(region_map)
 
 out_path = "stata_validation/pyxtabond2_validation.dta"
 df_ready.to_stata(out_path, write_index=False, version=118)
-print(f"Wrote {out_path} ({len(df_ready)} rows, {df_ready['country_id'].nunique()} countries, "
-      f"{df_ready['region_id'].nunique()} regions)")
+print(
+    f"Wrote {out_path} ({len(df_ready)} rows, {df_ready['country_id'].nunique()} countries, "
+    f"{df_ready['region_id'].nunique()} regions)"
+)

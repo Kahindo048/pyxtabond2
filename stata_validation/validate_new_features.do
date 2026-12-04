@@ -196,7 +196,7 @@ xtabond2 Growth L.Growth Capital Labor Wage Investment Ide, ///
 * Confirms the estimator.py crash fix: before it, ANY missing (id,time) row
 * (boundary or interior) raised "IndexError: boolean index did not match
 * indexed array along axis 0" in _fit_base -- unconditionally, for both
-* model types, with or without IFE-GMM. Also exercises the gap-aware
+* model types. Also exercises the gap-aware
 * _lag_group/_diff_group fix in data_utils.py (year 6's D_Growth/D_L1_Growth
 * become undefined too, since they need year 5's now-absent level value).
 *-------------------------------------------------------------------------
