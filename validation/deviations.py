@@ -7,7 +7,10 @@ corrected in block E (stateless estimation), where the golden tests of these cas
 
 Corrected on 5 December 2026 (E.3.4), and removed from here: ``small-ar`` (the AR tests read the
 variance before the ``small`` factor), ``small-onestep`` (difference-in-Sargan with sigma^2
-before it), ``h1-diffsargan`` (the full statistic is the reported Sargan).
+before it), ``h1-diffsargan`` (the full statistic is the reported Sargan), ``cluster-small-S``
+and ``cluster-small-onestep`` (with ``small`` and ``cluster()``, N_c/(N_c-1) multiplies each
+cluster's term of S and of the Windmeijer D, and V only gets (N-1)/(N-k)), ``singular-S2`` (the
+weight is Mata's ``invsym(S)`` when S is singular).
 
 ``FAMILIES`` explains each family once; ``KNOWN`` maps each case to its family.
 """
@@ -27,21 +30,6 @@ FAMILIES: dict[str, str] = {
         "in 'GMM instruments for levels' (:585-611); Python merges the iv groups, counts "
         "iv(eq(level)) among the levels instruments and skips the gmm groups."
     ),
-    "cluster-small-S": (
-        "small with cluster(): Stata multiplies each cluster's contribution to S by "
-        "N_c/(N_c-1) (xtabond2.mata:438, :447, :499, :508), which rescales Hansen, the "
-        "difference-in-Hansen and the AR tests; Python leaves S unscaled (b and V agree)."
-    ),
-    "cluster-small-onestep": (
-        "small, one-step robust, cluster() coarser than the panel: V misses the N_c/(N_c-1) "
-        "factor of :438 (Python V = Stata V x (N_c-1)/N_c exactly); the Hansen test also "
-        "meets the singular S (20 clusters, 90 instruments): pinv against Mata's invsym."
-    ),
-    "singular-S2": (
-        "two-step with cluster() coarser than the panel (20 clusters, 90 instruments): S2 has "
-        "rank <= 20, and NumPy's pinv and Mata's invsym are different generalised inverses, so "
-        "b differs (known since 0.0.4, former stata_validation case 5; F.2.5 brings invsym)."
-    ),
 }
 
 _BY_FAMILY: dict[str, tuple[str, ...]] = {
@@ -55,9 +43,6 @@ _BY_FAMILY: dict[str, tuple[str, ...]] = {
         "ab_s2rcfod",
     ),  # fmt: skip
     "groups-diffsargan": ("p_sgroups", "u_sgroups", "v4_groups"),
-    "cluster-small-S": ("p_sclid", "u_sclid"),
-    "cluster-small-onestep": ("p_sclreg1", "u_sclreg1"),
-    "singular-S2": ("v5_clreg",),
 }
 
 KNOWN: dict[str, str] = {

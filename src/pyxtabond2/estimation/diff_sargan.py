@@ -14,6 +14,7 @@ import numpy as np
 
 from .._containers import GMMFit
 from ..core.gmm import accumulate_S, gmm_solve
+from ..core.linalg import moment_weight
 from .fit import initial_weight
 from .tests import chi2_p, j_statistic, sargan_sigma2
 
@@ -54,8 +55,10 @@ def _restricted_statistic(
     Z_rest = np.ascontiguousarray(fit.Z[:, keep])
     if twostep or robust:
         S_rest = accumulate_S(Z_rest, fit.e1, fit.clusters)
+        if fit.S_scale != 1.0:
+            S_rest = S_rest * fit.S_scale
         try:
-            W2_rest = np.linalg.pinv(S_rest)
+            W2_rest = moment_weight(S_rest)
         except np.linalg.LinAlgError:
             return None
         _, _, e2_rest = gmm_solve(fit.X, Z_rest, fit.y, W2_rest)

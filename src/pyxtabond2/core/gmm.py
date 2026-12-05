@@ -102,8 +102,13 @@ def windmeijer(
     V2: np.ndarray,
     e2: np.ndarray,
     clusters: Partition,
+    scale: float = 1.0,
 ) -> np.ndarray:
-    """Windmeijer (2005) corrected two-step variance, symmetrised, before ``small``."""
+    """Windmeijer (2005) corrected two-step variance, symmetrised, before ``small``.
+
+    ``scale`` multiplies each cluster's term of D as it multiplies S2 (``small`` with
+    ``cluster()``: N_c/(N_c - 1)).
+    """
     # Stata: xtabond2.mata:486-523
     XZ = X.T @ Z
     VZXA1 = V1 @ XZ @ W1
@@ -121,6 +126,9 @@ def windmeijer(
         ZXi = Z_g.T @ X_g
         scalar_part = (Ze1 @ A2Ze)[0, 0]
         D_sum += scalar_part * ZXi + (Ze1.T @ A2Ze.T) @ ZXi
+    if scale != 1.0:
+        # Stata: xtabond2.mata:499,508
+        D_sum = D_sum * scale
 
     D = V2 @ XZ @ W2 @ D_sum
     V2_robust = V2 + D @ V1_robust @ D.T + 2.0 * (D @ V2)

@@ -102,8 +102,8 @@ class PyXtabond2:
         Note: if the number of clusters is smaller than the number of
         instruments (a coarser ``cluster()`` combined with ``twostep``/
         ``robust``), the moment covariance matrix becomes exactly
-        rank-deficient; see the comment on ``GMMEngine.estimate_two_step_robust``
-        for why point estimates can then diverge from Stata in that regime.
+        rank-deficient and its generalised inverse is Mata's ``invsym``, as in
+        Stata (Stata warns about it too).
 
     Raises
     ------

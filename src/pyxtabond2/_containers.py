@@ -26,8 +26,9 @@ class GMMFit:
     ``V2_robust`` is the reported robust variance (one-step robust sandwich or two-step
     Windmeijer, ``small`` applied), ``None`` for a non-robust model. ``V_unscaled`` is the
     reported variance *before* the ``small`` factor (Mata's ``*pV``, which the AR tests read).
-    ``beta`` and ``se`` are the reported estimates (``None`` in a view built from a
-    ``GMMEngine``).
+    ``S_scale`` multiplies every cluster's contribution to the robust S (N_c/(N_c - 1) with
+    ``small`` and ``cluster()``, 1 otherwise). ``beta`` and ``se`` are the reported estimates
+    (``None`` in a view built from a ``GMMEngine``).
     """
 
     y: np.ndarray
@@ -59,6 +60,7 @@ class GMMFit:
     sig2_v_1step: float | None = None
     hansen_1step_robust: tuple[float, float] | None = None
     V_unscaled: np.ndarray | None = None
+    S_scale: float = 1.0
 
     @property
     def n_obs(self) -> int:

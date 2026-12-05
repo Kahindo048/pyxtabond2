@@ -16,11 +16,12 @@ from .._containers import GMMFit
 from .._errors import IdentificationError
 from ..core.gmm import accumulate_S, gmm_solve, one_step_weight, windmeijer
 from ..core.hmatrix import _build_H
+from ..core.linalg import moment_weight
 from ..core.partition import Partition
 from ..instruments.stack import GMMSystem
 from . import tests as spec_tests
 from .spec import Xtabond2Spec
-from .variance import cluster_qc_factor, effective_obs, onestep_robust_variance
+from .variance import effective_obs, onestep_robust_variance
 
 __all__ = [
     "Partition",
@@ -113,19 +114,38 @@ def two_step(
     V1: np.ndarray,
     e1: np.ndarray,
     clusters: Partition,
+    scale: float = 1.0,
 ) -> TwoStep:
     """Two-step GMM from the one-step residuals, with the Windmeijer variance (before small).
 
-    W2 is the Moore-Penrose inverse of S2. When instruments outnumber clusters S2 is singular
-    and Mata's ``invsym`` picks another generalized inverse, so estimates can differ from Stata
-    there (known deviation ``singular-S2``, fixed in E.3.3).
+    W2 is Mata's ``invsym(S2)``: when instruments outnumber clusters S2 is singular and that
+    generalised inverse is not the Moore-Penrose one. ``scale`` multiplies S2 (and D), see
+    :func:`moment_scale`.
     """
     # Stata: xtabond2.mata:428-523
     S2 = accumulate_S(Z, e1, clusters)
-    W2 = np.linalg.pinv(S2)
+    if scale != 1.0:
+        S2 = S2 * scale
+    W2 = moment_weight(S2)
     V2, beta2, e2 = gmm_solve(X, Z, y, W2)
-    V2_robust = windmeijer(X, Z, W1, V1, e1, S2, W2, V2, e2, clusters)
+    V2_robust = windmeijer(X, Z, W1, V1, e1, S2, W2, V2, e2, clusters, scale)
     return TwoStep(S2, W2, V2, beta2, e2, V2_robust)
+
+
+def moment_scale(spec: Xtabond2Spec, n_clusters: int) -> float:
+    """Factor on each cluster's contribution to the robust S: N_c/(N_c - 1) with ``small`` and
+    ``cluster()``, 1 otherwise (without ``cluster()`` the factor goes into V instead).
+    """  # noqa: D205
+    # Stata: xtabond2.mata:438,447,499,508
+    if spec.small and spec.cluster is not None:
+        return n_clusters / (n_clusters - 1.0)
+    return 1.0
+
+
+def _v_group_scale(spec: Xtabond2Spec, n_groups: int) -> float:
+    """``small`` factor N_G/(N_G - 1) of V, only without ``cluster()``."""
+    # Stata: xtabond2.mata:563 (rows(clusts)? (NObs-1)/(NObs-k) : ... * NGroups/(NGroups-1))
+    return n_groups / (n_groups - 1.0) if spec.cluster is None else 1.0
 
 
 def _se(V: np.ndarray) -> np.ndarray:
@@ -177,6 +197,7 @@ def fit(spec: Xtabond2Spec, system: GMMSystem, *, full_diagnostics: bool = True)
         z_rank=z_rank,
         N_groups=units.n_groups,
         N_clusters=clusters.n_groups,
+        S_scale=moment_scale(spec, clusters.n_groups),
         W1=W1,
         V1=V1,
         beta1=beta1,
@@ -191,7 +212,7 @@ def fit(spec: Xtabond2Spec, system: GMMSystem, *, full_diagnostics: bool = True)
 
 def _two_step_fit(spec: Xtabond2Spec, base: GMMFit) -> GMMFit:
     """Two-step: Windmeijer variance when robust, the plain two-step one otherwise."""
-    step = two_step(base.X, base.Z, base.y, base.W1, base.V1, base.e1, base.clusters)
+    step = two_step(base.X, base.Z, base.y, base.W1, base.V1, base.e1, base.clusters, base.S_scale)
     base = replace(base, W2=step.W2, V2=step.V2, beta2=step.beta2, e2=step.e2)
     if not spec.robust:
         return replace(base, beta=step.beta2, se=_se(step.V2), V_unscaled=step.V2)
@@ -199,7 +220,7 @@ def _two_step_fit(spec: Xtabond2Spec, base: GMMFit) -> GMMFit:
     if spec.small:
         N_obs_eff = effective_obs(base.is_level, base.n_obs)
         qc1 = (N_obs_eff - 1.0) / (N_obs_eff - base.k_vars)
-        qc2 = cluster_qc_factor(base.N_clusters, base.cluster_ids, base.group_ids)
+        qc2 = _v_group_scale(spec, base.N_clusters)
         V2_robust = V2_robust * (qc1 * qc2)
     return replace(
         base, V2_robust=V2_robust, beta=step.beta2, se=_se(V2_robust), V_unscaled=step.V2_robust
@@ -209,6 +230,8 @@ def _two_step_fit(spec: Xtabond2Spec, base: GMMFit) -> GMMFit:
 def _one_step_robust_fit(spec: Xtabond2Spec, base: GMMFit, full_diagnostics: bool) -> GMMFit:
     """One-step robust sandwich; the Hansen test comes from a silent second step."""
     S1_robust = accumulate_S(base.Z, base.e1, base.clusters)
+    if base.S_scale != 1.0:
+        S1_robust = S1_robust * base.S_scale
     V1_rob = onestep_robust_variance(base.X, base.Z, base.W1, base.V1, S1_robust)
     V1_rob_unscaled = V1_rob
     if spec.small:
@@ -216,14 +239,12 @@ def _one_step_robust_fit(spec: Xtabond2Spec, base: GMMFit, full_diagnostics: boo
         # (dropped when cluster() coarsens the panel).
         assert base.is_level is not None
         N_obs = np.sum(base.is_level) if spec.system else len(base.y)
-        qc = ((N_obs - 1.0) / (N_obs - base.k_vars)) * cluster_qc_factor(
-            base.N_clusters, base.cluster_ids, base.group_ids
-        )
+        qc = ((N_obs - 1.0) / (N_obs - base.k_vars)) * _v_group_scale(spec, base.N_clusters)
         V1_rob = V1_rob * qc
     hansen = None
     if full_diagnostics:
         # Roodman's trick (xtabond2.ado): a second step run only for the Hansen test.
-        W2_hansen = np.linalg.pinv(S1_robust)
+        W2_hansen = moment_weight(S1_robust)
         _, _, e2_hansen = gmm_solve(base.X, base.Z, base.y, W2_hansen)
         hansen_stat = spec_tests.j_statistic(e2_hansen, base.Z, W2_hansen)
         hansen = (hansen_stat, spec_tests.chi2_p(hansen_stat, base.n_instruments - base.k_vars))

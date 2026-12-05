@@ -28,7 +28,14 @@ from scipy.linalg import LinAlgError, cho_factor, cho_solve
 
 from ..kernels.sweep import sweep
 
-__all__ = ["INVSYM_ABS_FLOOR", "INVSYM_REL_TOL", "_inv_or_pinv", "invsym", "invsym_dropped"]
+__all__ = [
+    "INVSYM_ABS_FLOOR",
+    "INVSYM_REL_TOL",
+    "_inv_or_pinv",
+    "invsym",
+    "invsym_dropped",
+    "moment_weight",
+]
 
 #: Relative pivot tolerance of ``invsym``: Stata drops a pivot at 8.8e-10 times the original
 #: diagonal element and keeps it at 1.17e-9 times, so 1e-9 is adopted.
@@ -111,3 +118,18 @@ def invsym_dropped(a: np.ndarray) -> tuple[np.ndarray, int]:
     """
     # Stata: none (Mata built-in invsym and diag0cnt)
     return _invsym(np.asarray(a, dtype=np.float64))
+
+
+def moment_weight(S: np.ndarray) -> np.ndarray:
+    """Weight matrix from a robust moment covariance S: Mata's ``A = invsym(S)``.
+
+    When S is singular (instruments outnumber clusters) this is Mata's generalised inverse,
+    which differs from the Moore-Penrose one. When no pivot is dropped the two are the same
+    inverse, and ``pinv`` is kept so that results stay those of 0.0.4 to the last bit (F.2.5
+    replaces it by the Cholesky inverse).
+    """
+    # Stata: xtabond2.mata:465,598
+    W, dropped = invsym_dropped(S)
+    if dropped:
+        return W
+    return np.linalg.pinv(S)

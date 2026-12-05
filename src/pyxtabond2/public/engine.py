@@ -271,9 +271,8 @@ class GMMEngine:
         """Perform the two-step GMM estimation with a robust weight matrix.
 
         Applies the Windmeijer (2005) variance correction and the 'small' option.
-        When instruments outnumber clusters S2 is singular, and the Moore-Penrose
-        inverse used here differs from Mata's ``invsym``: estimates can then differ
-        from Stata (collapse instruments, or reduce their count, to avoid it).
+        When instruments outnumber clusters S2 is singular; its generalised inverse
+        is then Mata's ``invsym`` (not the Moore-Penrose one), as in Stata.
 
         Returns
         -------
