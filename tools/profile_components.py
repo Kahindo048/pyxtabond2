@@ -55,11 +55,16 @@ COMPONENTS: dict[str, tuple[str, ...]] = {
     "inverse of S": ("pyxtabond2.core.linalg:moment_weight_dropped",),
     "Windmeijer": ("pyxtabond2.core.gmm:windmeijer",),
     "one-step robust V": ("pyxtabond2.estimation.variance:onestep_robust_variance",),
-    "AR tests": ("pyxtabond2.estimation.tests:ar_test",),
+    "AR tests": (
+        "pyxtabond2.estimation.tests:_ar_sums",
+        "pyxtabond2.estimation.tests:_ar_finish",
+    ),
     "Sargan, Hansen": (
         "pyxtabond2.estimation.tests:j_statistic",
+        "pyxtabond2.estimation.tests:j_form",
         "pyxtabond2.estimation.tests:sargan_sigma2",
     ),
+    "Z'v products": ("pyxtabond2.core.gmm:z_cross",),
     "diff-in-Hansen": (
         "pyxtabond2.estimation.diff_sargan:diff_in_hansen",
         "pyxtabond2.estimation.diff_sargan:full_statistic",

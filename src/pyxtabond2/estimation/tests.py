@@ -14,6 +14,7 @@ import numpy as np
 import scipy.linalg
 
 from .._containers import Diagnostics, GMMFit
+from ..core.gmm import z_cross
 from ..core.hmatrix import _build_H_diff, _xform_matrix
 from ..core.partition import Partition
 from .distributions import chi2_cdf, f_cdf, norm_cdf
@@ -27,7 +28,11 @@ def chi2_p(stat: float, df: int) -> float:
 def j_statistic(e: np.ndarray, Z: np.ndarray, W: np.ndarray) -> np.float64:
     """Return the quadratic form e'Z W Z'e (Hansen with W2, Sargan before scaling by sigma^2)."""
     # Stata: xtabond2.mata:420-426,525
-    Ze = Z.T @ e  # one pass over Z
+    return j_form(z_cross(Z, e), W)  # one pass over Z
+
+
+def j_form(Ze: np.ndarray, W: np.ndarray) -> np.float64:
+    """:func:`j_statistic` from Z'e (``m x 1``)."""
     return (Ze.T @ W @ Ze)[0, 0]
 
 
@@ -125,24 +130,42 @@ def diagnose(
     df_tests = fit.n_instruments - fit.k_vars
     is_level = fit.is_level if fit.is_level is not None else np.zeros(fit.n_obs, dtype=bool)
 
+    sig2 = sargan_sigma2(fit.e1, is_level, h, orthogonal)
+    inputs = _ar_inputs(fit, is_level, h=h, orthogonal=orthogonal, arlevels=arlevels)
+    sums = {lag: _ar_sums(inputs, lag) for lag in range(1, artests + 1)}
+
+    # Every Z'v the tests still need, in one pass over Z (F.2).
+    wanted: dict[object, np.ndarray] = {}
+    if fit.e2 is not None and fit.Ze2 is None:
+        wanted["e2"] = fit.e2
+    if sig2 is not None and fit.Ze1 is None:
+        wanted["e1"] = fit.e1
+    for lag, acc in sums.items():
+        if acc is not None and acc.zv is not None:
+            wanted[lag] = acc.zv
+    products: dict[object, np.ndarray] = {}
+    if wanted:
+        Zv = z_cross(fit.Z, *wanted.values())
+        products = {key: Zv[:, j : j + 1] for j, key in enumerate(wanted)}
+
     hansen_stat: float
     sargan_stat: float
     if fit.e2 is not None:
         assert fit.W2 is not None
-        hansen_stat = j_statistic(fit.e2, fit.Z, fit.W2)
+        Ze2 = fit.Ze2 if fit.Ze2 is not None else products["e2"]
+        hansen_stat = j_form(Ze2, fit.W2)
         hansen_p = chi2_p(hansen_stat, df_tests)
     else:
         hansen_stat, hansen_p = np.nan, np.nan
 
-    sig2 = sargan_sigma2(fit.e1, is_level, h, orthogonal)
     if sig2 is not None:
-        sargan_stat = j_statistic(fit.e1, fit.Z, fit.W1) / sig2
+        Ze1 = fit.Ze1 if fit.Ze1 is not None else products["e1"]
+        sargan_stat = j_form(Ze1, fit.W1) / sig2
         sargan_p = chi2_p(sargan_stat, df_tests)
     else:
         sargan_stat, sargan_p = np.nan, np.nan
 
-    inputs = _ar_inputs(fit, is_level, h=h, orthogonal=orthogonal, arlevels=arlevels)
-    ar = {lag: ar_test(inputs, lag) for lag in range(1, artests + 1)}
+    ar = {lag: _ar_finish(inputs, acc, products.get(lag)) for lag, acc in sums.items()}
     return Diagnostics(
         df=df_tests,
         sargan=(sargan_stat, sargan_p),
@@ -235,9 +258,20 @@ class ARInputs:
 
 def ar_test(inp: ARInputs, lag: int) -> tuple[float, float]:
     """Arellano-Bond test for autocorrelation of order ``lag``: ``(z, p)``."""
+    acc = _ar_sums(inp, lag)
+    Zv = z_cross(inp.Z, acc.zv) if acc is not None and acc.zv is not None else None
+    return _ar_finish(inp, acc, Zv)
+
+
+def _ar_sums(inp: ARInputs, lag: int) -> _ARSums | None:
+    """Sum the AR(``lag``) test's terms over units; ``None`` when ``lag`` reaches T_span.
+
+    Its term in Z (``ZHw``) is left as the vector ``zv`` when ``zv'Z`` gives it, so that the
+    products over Z of every test are taken in one pass (:func:`diagnose`).
+    """
     # Stata: xtabond2.mata:1098-1169
     if lag >= inp.T_span:
-        return np.nan, np.nan
+        return None
     k_vars, n_instr = inp.X.shape[1], inp.Z.shape[1]
     acc = _ARSums(np.zeros((1, k_vars)), np.zeros((1, n_instr)))
     if inp.arlevels:
@@ -246,7 +280,17 @@ def ar_test(inp: ARInputs, lag: int) -> tuple[float, float]:
         _ar_sums_orthogonal(inp, lag, acc)
     else:
         _ar_sums_diff(inp, lag, acc)
+    return acc
 
+
+def _ar_finish(inp: ARInputs, acc: _ARSums | None, Zv: np.ndarray | None) -> tuple[float, float]:
+    """``(z, p)`` from the sums, ``Zv`` being Z'zv (``m x 1``) when ``acc.zv`` is set."""
+    # Stata: xtabond2.mata:1098-1169
+    if acc is None:
+        return np.nan, np.nan
+    if acc.zv is not None:
+        assert Zv is not None
+        acc.ZHw = acc.ZHw + Zv.T
     XZ = inp.XZ if inp.XZ is not None else inp.X.T @ inp.Z
     m2VZXA = -2.0 * inp.V @ XZ @ inp.W
     d = acc.wHw + acc.Xw @ (m2VZXA @ acc.ZHw.T + inp.V_robust @ acc.Xw.T)
@@ -264,6 +308,7 @@ class _ARSums:
         self.wHw: float | np.ndarray = 0.0
         self.Xw = Xw
         self.ZHw = ZHw
+        self.zv: np.ndarray | None = None  # ZHw still to add: zv'Z
 
 
 def _ar_sums_grid(
@@ -275,7 +320,8 @@ def _ar_sums_grid(
     the grid lagged ``lag`` periods and only the cells where both are observed count. Per unit,
     ew_i = sum w e; then Xw = sum w X over those cells; robust or two-step: wHw = sum ew_i^2 and
     ZHw = sum ew_i e_i'Z_i over all the unit's rows; one-step non-robust: wHw = sum w'Hw and
-    ZHw = sum (w'C)Z on the equation's rows (H and C scaled by sigma^2).
+    ZHw = sum (w'C)Z on the equation's rows (H and C scaled by sigma^2). ZHw is left as
+    ``acc.zv``, the vector whose product with Z gives it.
     """
     # Stata: xtabond2.mata:1098-1169
     T = inp.T_span
@@ -298,10 +344,11 @@ def _ar_sums_grid(
         H_scaled, C_scaled = H * inp.sig2, C * inp.sig2
         acc.wHw = acc.wHw + float(np.sum((W0 @ H_scaled) * W0))
         # Zero, not NaN, outside the equation's rows (xtabond2.mata zeroes them outside touse2).
-        acc.ZHw = acc.ZHw + ((W0 @ C_scaled)[u, t] @ inp.Z[rows]).reshape(1, -1)
+        acc.zv = np.zeros(len(e))
+        acc.zv[rows] = (W0 @ C_scaled)[u, t]
     else:
         acc.wHw = acc.wHw + float(np.sum(ew**2))
-        acc.ZHw = acc.ZHw + ((ew[unit] * e) @ inp.Z).reshape(1, -1)
+        acc.zv = ew[unit] * e
 
 
 def _ar_sums_levels(inp: ARInputs, lag: int, acc: _ARSums) -> None:

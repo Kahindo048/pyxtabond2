@@ -23,6 +23,7 @@ from ..core.gmm import (
     group_moments,
     one_step_moments,
     windmeijer,
+    z_cross,
 )
 from ..core.hmatrix import _build_H
 from ..core.linalg import _inv_or_pinv, moment_weight_dropped
@@ -149,6 +150,8 @@ class TwoStep:
     e2: np.ndarray
     V2_robust: np.ndarray
     S2_dropped: int = 0
+    Ze1: np.ndarray | None = None
+    Ze2: np.ndarray | None = None
 
 
 def two_step(  # noqa: PLR0913
@@ -168,7 +171,8 @@ def two_step(  # noqa: PLR0913
 
     W2 is Mata's ``invsym(S2)``: when instruments outnumber clusters S2 is singular and that
     generalised inverse is not the Moore-Penrose one. ``scale`` multiplies S2 (and D), see
-    :func:`moment_scale`. ``XZ`` (X'Z) and ``Zy`` (Z'y) are computed when not given.
+    :func:`moment_scale`. ``XZ`` (X'Z) and ``Zy`` (Z'y) are computed when not given. Z'e1 and
+    Z'e2 come out of one product, for Windmeijer and the Sargan and Hansen tests.
     """
     # Stata: xtabond2.mata:428-523
     if XZ is None:
@@ -182,8 +186,10 @@ def two_step(  # noqa: PLR0913
     W2, dropped = moment_weight_dropped(S2)
     V2, beta2 = gmm_solve_cross(XZ, Zy, W2)
     e2 = y - X @ beta2
-    V2_robust = windmeijer(X, Z, W1, V1, e1, S2, W2, V2, e2, clusters, scale, XZ=XZ, M1=M1)
-    return TwoStep(S2, W2, V2, beta2, e2, V2_robust, dropped)
+    Ze = z_cross(Z, e1, e2)
+    Ze1, Ze2 = Ze[:, :1], Ze[:, 1:]
+    V2_robust = windmeijer(X, Z, W1, V1, e1, S2, W2, V2, e2, clusters, scale, XZ=XZ, M1=M1, Ze2=Ze2)
+    return TwoStep(S2, W2, V2, beta2, e2, V2_robust, dropped, Ze1, Ze2)
 
 
 def moment_scale(spec: Xtabond2Spec, n_clusters: int) -> float:
@@ -239,7 +245,9 @@ def fit(spec: Xtabond2Spec, system: GMMSystem, *, full_diagnostics: bool = True)
         orthogonal=spec.orthogonal,
         t_index=t_index,
     )
-    XZ, Zy = X.T @ Z, Z.T @ y  # once for the fit and its tests
+    # Once for the fit and its tests. Not one product Z'[X y]: Z'y by another order of sums
+    # moves results by 1e-10 relative where S is singular (fewer clusters than instruments).
+    XZ, Zy = X.T @ Z, Z.T @ y
     V1, beta1 = gmm_solve_cross(XZ, Zy, W1)
     e1 = y - X @ beta1
     base = GMMFit(
@@ -296,6 +304,8 @@ def _two_step_fit(spec: Xtabond2Spec, base: GMMFit) -> GMMFit:
         e2=step.e2,
         S_dropped=step.S2_dropped,
         S=step.S2,
+        Ze1=step.Ze1,
+        Ze2=step.Ze2,
     )
     qc = 1.0
     if spec.small:
@@ -327,13 +337,16 @@ def _one_step_robust_fit(spec: Xtabond2Spec, base: GMMFit, full_diagnostics: boo
         V1_rob = V1_rob * qc
     hansen = None
     dropped = 0
+    Ze1 = None
     if full_diagnostics:
         # Roodman's trick (xtabond2.ado): a second step run only for the Hansen test.
         W2_hansen, dropped = moment_weight_dropped(S1_robust)
         assert base.XZ is not None and base.Zy is not None
         _, beta2_hansen = gmm_solve_cross(base.XZ, base.Zy, W2_hansen)
         e2_hansen = base.y - base.X @ beta2_hansen
-        hansen_stat = spec_tests.j_statistic(e2_hansen, base.Z, W2_hansen)
+        Ze = z_cross(base.Z, base.e1, e2_hansen)  # Z'e1 for the Sargan test
+        Ze1 = Ze[:, :1]
+        hansen_stat = spec_tests.j_form(Ze[:, 1:], W2_hansen)
         hansen = (hansen_stat, spec_tests.chi2_p(hansen_stat, base.n_instruments - base.k_vars))
     return replace(
         base,
@@ -341,6 +354,7 @@ def _one_step_robust_fit(spec: Xtabond2Spec, base: GMMFit, full_diagnostics: boo
         hansen_1step_robust=hansen,
         S_dropped=dropped,
         S=S1_robust,
+        Ze1=Ze1,
         beta=base.beta1,
         se=_se(V1_rob),
         V_unscaled=V1_rob_unscaled,

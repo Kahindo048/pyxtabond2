@@ -152,6 +152,26 @@ def one_step_weight(
     return _inv_or_pinv(one_step_moments(Z, units, H_full, t_index))
 
 
+def z_cross(Z: np.ndarray, *blocks: np.ndarray) -> np.ndarray:
+    """Z'[B_1 ... B_k] in one pass over Z: ``m x (columns of the blocks)``.
+
+    Each block is an n-vector or an ``n x j`` matrix. The blocks go into one matrix of at least
+    two columns (a single vector gets a zero column): OpenBLAS computes Z'v for one vector on
+    a single thread, a product with two columns on all of them, 2.5 times faster on the same
+    data (F.2; 27 ms against 11 ms for Z of 370000 x 40). The products of the fit and of its
+    tests are grouped that way, which changes last bits only.
+    """
+    n = Z.shape[0]
+    cols = [b.reshape(n, -1) for b in blocks]
+    width = sum(c.shape[1] for c in cols)
+    B = np.zeros((n, max(width, 2)), dtype=np.float64, order="F")
+    start = 0
+    for c in cols:
+        B[:, start : start + c.shape[1]] = c
+        start += c.shape[1]
+    return (Z.T @ B)[:, :width]
+
+
 def gmm_solve_cross(XZ: np.ndarray, Zy: np.ndarray, W: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
     """GMM estimate from the cross products X'Z and Z'y: ``(V, beta)``."""
     # Stata: xtabond2.mata:412-414,465-468
@@ -185,12 +205,13 @@ def windmeijer(
     *,
     XZ: np.ndarray | None = None,
     M1: np.ndarray | None = None,
+    Ze2: np.ndarray | None = None,
 ) -> np.ndarray:
     """Windmeijer (2005) corrected two-step variance, symmetrised, before ``small``.
 
     ``scale`` multiplies each cluster's term of D as it multiplies S2 (``small`` with
-    ``cluster()``: N_c/(N_c - 1)). ``XZ`` (X'Z) and ``M1`` (``group_moments(Z, e1,
-    clusters)``, the rows behind S2) are computed when not given.
+    ``cluster()``: N_c/(N_c - 1)). ``XZ`` (X'Z), ``M1`` (``group_moments(Z, e1, clusters)``,
+    the rows behind S2) and ``Ze2`` (Z'e2) are computed when not given.
     """
     # Stata: xtabond2.mata:486-523
     if XZ is None:
@@ -201,7 +222,9 @@ def windmeijer(
 
     # D_sum = sum over clusters of (Z_g'e1_g . a) Z_g'X_g + (Z_g'e1_g) (a' Z_g'X_g), a = A2 Z'e2:
     # the first term weights each row by its cluster's scalar, the second sums (Z_g a)' X_g.
-    A2Ze = W2 @ (Z.T @ e2)  # not (W2 @ Z.T) @ e2, a k x n product
+    if Ze2 is None:
+        Ze2 = z_cross(Z, e2)
+    A2Ze = W2 @ Ze2  # not (W2 @ Z.T) @ e2, a k x n product
     a = A2Ze.reshape(-1)
     if M1 is None:
         M1 = group_moments(Z, e1, clusters)

@@ -33,8 +33,9 @@ class GMMFit:
     ``S_dropped`` counts the pivots ``invsym`` dropped when inverting the robust moment
     covariance (two-step S2, or the one-step robust S behind the Hansen test): S was singular.
     ``XZ`` (X'Z), ``Zy`` (Z'y) and ``S`` (that robust moment covariance, ``S_scale`` applied)
-    are kept so that the tests do not compute them again (``None`` in a view built from a
-    ``GMMEngine``: they are then computed where needed).
+    are kept so that the tests do not compute them again, as are ``Ze1`` and ``Ze2`` (Z'e1,
+    Z'e2) when the fit computed them (``None`` in a view built from a ``GMMEngine``: they are
+    then computed where needed).
     """
 
     y: np.ndarray
@@ -72,6 +73,8 @@ class GMMFit:
     XZ: np.ndarray | None = None
     Zy: np.ndarray | None = None
     S: np.ndarray | None = None
+    Ze1: np.ndarray | None = None
+    Ze2: np.ndarray | None = None
 
     @property
     def n_obs(self) -> int:
