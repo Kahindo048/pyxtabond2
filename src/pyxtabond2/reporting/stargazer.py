@@ -5,37 +5,10 @@ Publication-oriented export of multiple GMM results.
 similar to Stata's ``esttab`` / ``stargazer`` workflow.
 """
 
-import re
-
 import pandas as pd
 import numpy as np
 
-
-_LATEX_SPECIAL_CHARS = {
-    '\\': r'\textbackslash{}',
-    '&': r'\&',
-    '%': r'\%',
-    '$': r'\$',
-    '#': r'\#',
-    '_': r'\_',
-    '{': r'\{',
-    '}': r'\}',
-    '~': r'\textasciitilde{}',
-    '^': r'\textasciicircum{}',
-}
-_LATEX_SPECIAL_RE = re.compile('|'.join(re.escape(c) for c in _LATEX_SPECIAL_CHARS))
-
-
-def _escape_latex(text) -> str:
-    """Escape LaTeX special characters in a free-text label (variable name,
-    model name, diagnostic-test name) before inserting it into a raw LaTeX
-    table row -- see the identical helper in results.py for why (most
-    commonly, an unescaped underscore in a name like ``_cons`` or
-    ``L1_Growth`` breaks compilation outside math mode). Only applied on
-    the LaTeX path: ``to_word()`` reuses the same strings unescaped, which
-    is correct there.
-    """
-    return _LATEX_SPECIAL_RE.sub(lambda m: _LATEX_SPECIAL_CHARS[m.group()], str(text))
+from .latex import _escape_latex  # noqa: F401 (also the 0.0.4 path pyxtabond2.exporter._escape_latex)
 
 
 class GMMStargazer:

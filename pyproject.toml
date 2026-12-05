@@ -211,8 +211,6 @@ source_modules = [
 ]
 forbidden_modules = ["docx", "matplotlib"]
 allow_indirect_imports = true
-# PyXtabond2Results.to_word : passe dans reporting/word.py au bloc E. Liste à vider.
-ignore_imports = ["pyxtabond2.public.results -> docx"]
 
 [[tool.importlinter.contracts]]
 id = "kernels-numpy-only"

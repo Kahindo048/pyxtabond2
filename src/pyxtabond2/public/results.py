@@ -3,43 +3,14 @@
 of GMM estimation output.
 """
 
-import re
-
-import pandas as pd
 import numpy as np
 import scipy.stats as stats
 from datetime import datetime
 
+from ..reporting.latex import _escape_latex  # noqa: F401 (0.0.4 path pyxtabond2.results._escape_latex)
+from ..reporting.latex import diagnostics_frame, results_frame, results_to_latex
 from ..reporting.summary import header_table, params_table, summary_text
-
-
-_LATEX_SPECIAL_CHARS = {
-    '\\': r'\textbackslash{}',
-    '&': r'\&',
-    '%': r'\%',
-    '$': r'\$',
-    '#': r'\#',
-    '_': r'\_',
-    '{': r'\{',
-    '}': r'\}',
-    '~': r'\textasciitilde{}',
-    '^': r'\textasciicircum{}',
-}
-_LATEX_SPECIAL_RE = re.compile('|'.join(re.escape(c) for c in _LATEX_SPECIAL_CHARS))
-
-
-def _escape_latex(text) -> str:
-    """Escape LaTeX special characters in a free-text label (variable name,
-    diagnostic-test name) before inserting it into a raw LaTeX table row.
-
-    Without this, a name containing one of these characters -- most
-    commonly an underscore, as in Stata-style ``_cons`` or this package's
-    own ``L1_``/``D_``-prefixed variables -- breaks compilation (LaTeX reads
-    a bare ``_`` outside math mode as a syntax error). Only applied on the
-    LaTeX export path: ``to_word()`` reuses the same variable/test-name
-    strings unescaped, which is correct there.
-    """
-    return _LATEX_SPECIAL_RE.sub(lambda m: _LATEX_SPECIAL_CHARS[m.group()], str(text))
+from ..reporting.word import results_to_word
 
 
 class PyXtabond2Results:
@@ -239,37 +210,11 @@ class PyXtabond2Results:
 
     def _get_results_df(self):
         """Utility method to structure coefficients in a DataFrame."""
-        stat_name = 't' if self.small else 'z'
-        df = pd.DataFrame({
-            'Coefficient': self.beta.flatten(),
-            'Std. Error': self.se.flatten(),
-            stat_name: self.t_stats.flatten(),
-            f'P>|{stat_name}|': self.p_values.flatten(),
-            'CI Lower': self.ci_lower.flatten(),
-            'CI Upper': self.ci_upper.flatten()
-        }, index=self.x_names)
-        return df
+        return results_frame(self)
 
     def _get_diagnostics_df(self):
         """Utility method to structure diagnostic tests in a DataFrame."""
-        diag_data = [
-            [f"Arellano-Bond AR({lag})", f"{ar_stat:.2f}", f"{ar_p:.3f}"]
-            for lag, (ar_stat, ar_p) in self.diag['ar'].items()
-        ]
-        diag_data.append(["Sargan test", f"{self.diag['sargan'][0]:.2f}", f"{self.diag['sargan'][1]:.3f}"])
-
-        if not np.isnan(self.diag['hansen'][0]):
-            diag_data.append(["Hansen test", f"{self.diag['hansen'][0]:.2f}", f"{self.diag['hansen'][1]:.3f}"])
-        elif hasattr(self.engine, 'hansen_1step_robust'):
-            h_stat, h_p = self.engine.hansen_1step_robust
-            diag_data.append(["Hansen test", f"{h_stat:.2f}", f"{h_p:.3f}"])
-
-        diff_tests = self.diag.get('diff_sargan', [])
-        if diff_tests:
-            for res in diff_tests:
-                diag_data.append([f"Diff-in-Sargan: {res['name']}", f"{res['diff_stat']:.2f}", f"{res['diff_p']:.3f}"])
-
-        return pd.DataFrame(diag_data, columns=["Test", "Statistic", "P-value"])
+        return diagnostics_frame(self)
 
     def to_latex(self, filepath=None, full_output=False):
         """
@@ -289,60 +234,7 @@ class PyXtabond2Results:
         str
             The generated LaTeX string.
         """
-        import io
-        import sys
-
-        if full_output:
-            # --- CONSOLE CAPTURE ---
-            capture = io.StringIO()
-            sys.stdout = capture  # Redirect print statements to our variable
-            self.summary()        # Execute summary() silently
-            sys.stdout = sys.__stdout__  # Restore normal output
-            full_text = capture.getvalue() # Retrieve intercepted text
-
-            latex_str = "% Exact raw output from PyXtabond2 estimation\n"
-            latex_str += "\\begin{verbatim}\n"
-            latex_str += full_text
-            latex_str += "\\end{verbatim}\n"
-
-        else:
-            # --- OPTION 2: ACADEMIC TABLE ---
-            # _get_results_df/_get_diagnostics_df are shared with to_word(),
-            # where variable/test names must stay unescaped -- so escape
-            # only these local copies, specific to the LaTeX path.
-            res_df = self._get_results_df().rename(index=_escape_latex)
-            diag_df = self._get_diagnostics_df()
-            diag_df["Test"] = diag_df["Test"].map(_escape_latex)
-
-            # Table header
-            latex_str = "\\begin{table}[htbp]\n\\centering\n\\caption{GMM Estimation Results (" + self.model_name + ")}\n"
-
-            # Formatting with booktabs (requires \usepackage{booktabs} in main.tex)
-            try:
-                # For Pandas >= 1.3.0
-                latex_str += res_df.style.format(precision=4).to_latex(hrules=True)
-            except AttributeError:
-                # Fallback for older Pandas versions
-                latex_str += res_df.to_latex(float_format="%.4f", escape=False)
-
-            latex_str += "\n\\vspace{0.5cm}\n"
-
-            # Adding diagnostic tests
-            try:
-                 latex_str += diag_df.style.hide(axis="index").to_latex(hrules=True)
-            except AttributeError:
-                 latex_str += diag_df.to_latex(index=False, escape=False)
-
-            latex_str += "\\end{table}"
-
-        # --- COMMON SAVE LOGIC ---
-        if filepath:
-            with open(filepath, 'w', encoding='utf-8') as f:
-                f.write(latex_str)
-            mode_str = "raw (verbatim)" if full_output else "academic (booktabs)"
-            print(f"LaTeX output {mode_str} successfully saved to: {filepath}")
-
-        return latex_str
+        return results_to_latex(self, filepath=filepath, full_output=full_output)
 
     def to_word(self, filepath="xtabond2_results.docx", full_output=False):
         """
@@ -358,92 +250,4 @@ class PyXtabond2Results:
             If True, exports the raw console output in a monospace font.
             If False, generates minimalist academic tables. Default is False.
         """
-        import io
-        import sys
-
-        try:
-            from docx import Document
-            from docx.shared import Pt, Cm
-            from docx.enum.text import WD_ALIGN_PARAGRAPH
-        except ImportError:
-            print("Error: The 'python-docx' module is required.")
-            return
-
-        doc = Document()
-
-        if full_output:
-            doc.add_heading(f"Estimation Results (Raw Output): {self.model_name.capitalize()} GMM", level=0)
-
-            for section in doc.sections:
-                section.left_margin = Cm(1.5)
-                section.right_margin = Cm(1.5)
-
-            # --- CONSOLE CAPTURE ---
-            capture = io.StringIO()
-            sys.stdout = capture
-            self.summary()
-            sys.stdout = sys.__stdout__
-            full_text = capture.getvalue()
-
-            p = doc.add_paragraph()
-            run = p.add_run(full_text)
-            run.font.name = 'Courier New'
-            run.font.size = Pt(8)
-            p.alignment = WD_ALIGN_PARAGRAPH.LEFT
-
-        else:
-            # --- OPTION 2: ACADEMIC TABLES ---
-            doc.add_heading(f"Estimation Results: {self.model_name.capitalize()} GMM", level=0)
-
-            # 1. Global metadata
-            if self.model_name == "system GMM":
-                n_obs = int(np.sum(self.engine.is_level))
-            else:
-                n_obs = self.engine.n_obs
-
-            doc.add_paragraph(f"Dependent Variable: {self.dep_var}")
-            doc.add_paragraph(f"Method: {self.step_name.title()}")
-            doc.add_paragraph(f"Observations: {n_obs}")
-            doc.add_paragraph(f"Number of groups: {self.engine.N_groups}")
-            doc.add_paragraph(f"Number of instruments: {self.engine.n_instruments}")
-
-            # 2. Coefficients table
-            doc.add_heading("Coefficients", level=1)
-            res_df = self._get_results_df()
-
-            table = doc.add_table(rows=1, cols=len(res_df.columns) + 1)
-            table.style = 'Table Grid'
-
-            # Headers
-            hdr_cells = table.rows[0].cells
-            hdr_cells[0].text = "Variable"
-            for i, col_name in enumerate(res_df.columns):
-                hdr_cells[i+1].text = col_name
-
-            # Filling variables
-            for index, row in res_df.iterrows():
-                row_cells = table.add_row().cells
-                row_cells[0].text = str(index)
-                for i, val in enumerate(row):
-                    row_cells[i+1].text = f"{val:.4f}" if isinstance(val, (int, float)) else str(val)
-
-            # 3. Diagnostic table
-            doc.add_heading("Diagnostic Tests", level=1)
-            diag_df = self._get_diagnostics_df()
-
-            table_diag = doc.add_table(rows=1, cols=len(diag_df.columns))
-            table_diag.style = 'Table Grid'
-
-            hdr_cells_diag = table_diag.rows[0].cells
-            for i, col_name in enumerate(diag_df.columns):
-                hdr_cells_diag[i].text = col_name
-
-            for _, row in diag_df.iterrows():
-                row_cells = table_diag.add_row().cells
-                for i, val in enumerate(row):
-                    row_cells[i].text = str(val)
-
-        # --- COMMON SAVE LOGIC ---
-        doc.save(filepath)
-        mode_str = "raw" if full_output else "academic"
-        print(f"Word output ({mode_str}) successfully saved to: {filepath}")
+        results_to_word(self, filepath=filepath, full_output=full_output)
