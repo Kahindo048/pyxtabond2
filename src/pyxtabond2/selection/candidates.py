@@ -11,13 +11,19 @@ with first differences, at the period before (the difference needs it); with for
 deviations, observed at some later period of the unit (the deviation needs one). Every
 candidate is then estimated with this mask as Stata's ``if`` qualifier: the same rows in both
 equations, whatever its lags.
+
+**Instrument lags** (decision D1, option b). The selection can also try several depths of the
+GMM-style instruments: depth m gives each GMM-style group starting at lag a the range
+``lag(a, a+m-1)`` (``None``: every available lag). Each group keeps its own first lag, so the
+predetermined and endogenous variables keep their timing; only the number of instrumenting
+lags, the source of instrument proliferation, varies. The sample does not depend on it.
 """
 
 from __future__ import annotations
 
 import itertools
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 import pandas as pd
@@ -25,8 +31,9 @@ import pandas as pd
 from .._errors import SpecificationError
 from ..data.operators import TSOp, expand_names, ts_values
 from ..data.panel import Panel
+from ..instruments.styles import GMMStyle
 
-__all__ = ["LagGrid", "common_sample"]
+__all__ = ["LagGrid", "common_sample", "instrument_depths", "with_depth"]
 
 
 @dataclass(frozen=True)
@@ -126,3 +133,31 @@ def common_sample(
         return observed & later
     before = ts_values(layout, observed.astype(np.float64), TSOp("", 1, 0))
     return observed & (before == 1.0)
+
+
+def instrument_depths(values: Iterable[int | None]) -> tuple[int | None, ...]:
+    """Check the instrument depths to try (``None``: every lag); keep their order, once each."""
+    depths: list[int | None] = []
+    for value in values:
+        if value is not None and (
+            isinstance(value, bool) or not isinstance(value, (int, np.integer)) or value < 1
+        ):
+            raise SpecificationError(
+                f"instrument_lags: {value!r} is not a number of lags (an integer >= 1, "
+                "or None for every available lag)."
+            )
+        depth = None if value is None else int(value)
+        if depth not in depths:
+            depths.append(depth)
+    if not depths:
+        raise SpecificationError("instrument_lags is empty.")
+    return tuple(depths)
+
+
+def with_depth(gmm: Sequence[GMMStyle], depth: int | None) -> tuple[GMMStyle, ...]:
+    """GMM-style groups with ``depth`` lags each, from their own first lag."""
+    out = []
+    for grp in gmm:
+        first = grp.lag[0]
+        out.append(replace(grp, lag=(first, None if depth is None else first + depth - 1)))
+    return tuple(out)

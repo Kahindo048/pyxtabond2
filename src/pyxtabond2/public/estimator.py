@@ -292,7 +292,8 @@ class PyXtabond2:
             time_col=self.time_col
         )
 
-    def select_lags(self, lags, *, criterion='bic', common_sample=True, require=(), alpha=0.05):
+    def select_lags(self, lags, *, criterion='bic', common_sample=True, require=(), alpha=0.05,
+                    instrument_lags=None):
         """
         Choose the lag orders of this model by Andrews and Lu's (2001) criteria.
 
@@ -316,6 +317,7 @@ class PyXtabond2:
         return run_selection(
             self.df, self._spec(self.dep_var), lags, model_args, criterion=criterion,
             common_sample=common_sample, require=require, alpha=alpha,
+            instrument_lags=instrument_lags,
         )
 
     def _spec(self, dep_var, x_vars=None, gmm_styles=None, iv_styles=None):

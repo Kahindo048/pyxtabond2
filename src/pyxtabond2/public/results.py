@@ -6,6 +6,7 @@ of GMM estimation output.
 import numpy as np
 from ..estimation.distributions import norm_cdf, norm_ppf, t_cdf, t_ppf
 from datetime import datetime
+from dataclasses import replace as _dc_replace
 
 from ..reporting.latex import _escape_latex  # noqa: F401 (0.0.4 path pyxtabond2.results._escape_latex)
 from ..reporting.latex import diagnostics_frame, results_frame, results_to_latex
@@ -270,12 +271,16 @@ class LagSelectionResult:
         Lag orders chosen by ``criterion``, by variable (``None``: no eligible candidate).
     choices : dict
         Lag orders chosen by each criterion (``bic``, ``hqic``, ``aic``, ``sequential``).
+    selected_gmm : list of GMMStyle or None
+        GMM-style instrument groups of the chosen candidate (with ``instrument_lags``, their
+        chosen lag ranges), ready for ``PyXtabond2(..., gmm=...)``.
     """
 
-    def __init__(self, fit, refit):
+    def __init__(self, fit, refit, gmm_styles=()):
         self.fit = fit
         self.criterion = fit.criterion
         self._refit = refit
+        self._gmm_styles = tuple(gmm_styles)
 
     def __repr__(self) -> str:
         return (f"<LagSelectionResult: {len(self.fit.candidates)} candidates for "
@@ -285,6 +290,12 @@ class LagSelectionResult:
 
     def _orders(self, index):
         return None if index is None else dict(self.fit.candidates[index].orders)
+
+    def _gmm_of(self, cand):
+        """The candidate's GMM-style groups (their lag ranges as the candidate used them)."""
+        if not cand.gmm_lags:
+            return [_dc_replace(g) for g in self._gmm_styles]
+        return [_dc_replace(g, lag=lag) for g, lag in zip(self._gmm_styles, cand.gmm_lags)]
 
     @property
     def table(self):
@@ -306,6 +317,12 @@ class LagSelectionResult:
         """Regressors of the chosen candidate, as passed to ``PyXtabond2`` (``x_vars``)."""
         index = self.fit.selected
         return None if index is None else list(self.fit.candidates[index].regressors)
+
+    @property
+    def selected_gmm(self):
+        """GMM-style groups of the chosen candidate, its instrument lags included (or None)."""
+        index = self.fit.selected
+        return None if index is None else self._gmm_of(self.fit.candidates[index])
 
     def summary(self) -> None:
         """Print the candidates table and the choice of every criterion."""
@@ -344,7 +361,10 @@ class LagSelectionResult:
         index = self.fit.choices[name]
         if index is None:
             raise ValueError(f"No eligible candidate for criterion {name!r}.")
-        return self._refit(self.fit.candidates[index].regressors)
+        cand = self.fit.candidates[index]
+        if self.fit.instrument_lags:
+            return self._refit(cand.regressors, self._gmm_of(cand))
+        return self._refit(cand.regressors)
 
     def plot(self, ax=None):
         """Plot the MMSC of every candidate (needs matplotlib); return the axes."""

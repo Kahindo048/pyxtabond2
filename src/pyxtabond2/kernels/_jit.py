@@ -42,3 +42,16 @@ pjit: Callable[..., Any] = numba.njit(
 )
 #: Parallel range, to be used inside a :data:`pjit` kernel.
 prange = numba.prange
+
+
+def concurrent_calls_safe() -> bool:
+    """Whether parallel kernels may be called from several Python threads at once.
+
+    Numba's ``omp`` and ``tbb`` threading layers allow it; ``workqueue`` (Numba's fallback
+    when neither OpenMP nor TBB is available) does not. Known only once a parallel kernel has
+    run: before that, and with ``NUMBA_DISABLE_JIT=1``, the answer is False.
+    """
+    try:
+        return numba.threading_layer() in ("omp", "tbb")
+    except ValueError:
+        return False

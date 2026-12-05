@@ -16,7 +16,12 @@ from pyxtabond2._errors import PyXtabond2Warning, SpecificationError
 from pyxtabond2.estimation.spec import Xtabond2Spec
 from pyxtabond2.public.panel import PanelData
 from pyxtabond2.selection import select as sel_mod
-from pyxtabond2.selection.candidates import LagGrid, common_sample
+from pyxtabond2.selection.candidates import (
+    LagGrid,
+    common_sample,
+    instrument_depths,
+    with_depth,
+)
 from pyxtabond2.selection.criteria import mmsc
 from pyxtabond2.selection.sequential import sequential_choice
 from validation import data
@@ -239,6 +244,9 @@ def test_unidentified_candidate_is_reported_not_raised(df: pd.DataFrame) -> None
         ({"require": ("nope",)}, "require"),
         ({"alpha": 1.5}, "alpha"),
         ({"x_vars": ["w", "L.y"]}, "x_vars"),
+        ({"instrument_lags": [0]}, "instrument_lags"),
+        ({"instrument_lags": []}, "instrument_lags"),
+        ({"instrument_lags": [2], "gmm_vars": None}, "GMM-style"),
     ],
 )
 def test_select_lags_rejects(df: pd.DataFrame, kwargs: dict, match: str) -> None:
@@ -286,3 +294,79 @@ def test_plot_marks_each_minimum(sel: pyx.LagSelectionResult) -> None:
     assert [c[2]["label"] for c in labelled] == ["MMSC-BIC", "MMSC-HQIC", "MMSC-AIC"]
     stars = [c for c in lines if c[2].get("marker") == "*"]
     assert [s[1][0] for s in stars] == [[sel.fit.choices[n]] for n in ("bic", "hqic", "aic")]
+
+
+# ------------------------------------------------------- instrument lags (D1, b)
+def test_instrument_depths_and_ranges() -> None:
+    assert instrument_depths([2, None, 2, 1]) == (2, None, 1)
+    for bad in ([0], [1.5], [True], []):
+        with pytest.raises(SpecificationError, match="instrument_lags"):
+            instrument_depths(bad)
+    groups = with_depth([pyx.GMMStyle("y", (2, None)), pyx.GMMStyle("x", (1, 4))], 2)
+    assert [g.lag for g in groups] == [(2, 3), (1, 2)]
+    assert [g.lag for g in with_depth(groups, None)] == [(2, None), (1, None)]
+
+
+@pytest.fixture(scope="module")
+def sel_depth(df: pd.DataFrame) -> pyx.LagSelectionResult:
+    return pyx.select_lags(df, "id", "t", "y", lags=LAGS, instrument_lags=[1, None], **MODEL)
+
+
+def test_instrument_lags_candidates(sel: pyx.LagSelectionResult, sel_depth) -> None:  # noqa: ANN001
+    fit = sel_depth.fit
+    assert fit.instrument_lags == (1, None) and len(fit.candidates) == 8
+    assert [c.instrument_lags for c in fit.candidates] == [1] * 4 + [None] * 4
+    assert fit.candidates[0].gmm_lags == ((2, 2),)
+    # depth "every lag" is the model as given: the same candidates as without the option
+    for a, b in zip(fit.candidates[4:], sel.fit.candidates, strict=True):
+        np.testing.assert_array_equal(a.beta, b.beta)
+        assert a.criteria == b.criteria
+    assert fit.candidates[0].n_instruments < fit.candidates[4].n_instruments
+    assert len({(c.n_obs, c.n_groups) for c in fit.candidates}) == 1
+    assert max(fit.sequential_path) < 4  # the sequential method stays on the first depth
+    assert list(sel_depth.table["instr. lags"]) == ["1"] * 4 + ["all"] * 4
+    assert "Instrument lags    : 1, all" in _summary(sel_depth)
+
+
+def _summary(sel: pyx.LagSelectionResult) -> str:
+    import contextlib
+    import io
+
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        sel.summary()
+    return buf.getvalue()
+
+
+def test_instrument_lags_best_model(df: pd.DataFrame, sel_depth) -> None:  # noqa: ANN001
+    for name in ("bic", "aic"):
+        index = sel_depth.fit.choices[name]
+        cand = sel_depth.fit.candidates[index]
+        gmm = sel_depth._gmm_of(cand)
+        assert [g.lag for g in gmm] == list(cand.gmm_lags)
+        res = sel_depth.best_model(name)
+        direct = pyx.PyXtabond2(
+            df,
+            "id",
+            "t",
+            "y",
+            x_vars=list(cand.regressors),
+            gmm=gmm,
+            **{k: v for k, v in MODEL.items() if k not in ("x_vars", "gmm_vars")},
+        ).fit()
+        np.testing.assert_array_equal(res.beta, direct.beta)
+    assert sel_depth.selected_gmm == sel_depth._gmm_of(
+        sel_depth.fit.candidates[sel_depth.fit.selected]
+    )
+
+
+def test_parallel_loop_equals_serial(df: pd.DataFrame, monkeypatch) -> None:  # noqa: ANN001
+    monkeypatch.setattr(sel_mod.os, "cpu_count", lambda: 8)
+    parallel = pyx.select_lags(df, "id", "t", "y", lags=LAGS, instrument_lags=[1, None], **MODEL)
+    monkeypatch.setattr(sel_mod, "concurrent_calls_safe", lambda: False)
+    serial = pyx.select_lags(df, "id", "t", "y", lags=LAGS, instrument_lags=[1, None], **MODEL)
+    for a, b in zip(parallel.fit.candidates, serial.fit.candidates, strict=True):
+        assert a.orders == b.orders and a.instrument_lags == b.instrument_lags
+        np.testing.assert_array_equal(a.beta, b.beta)
+        np.testing.assert_array_equal(a.se, b.se)
+        assert a.criteria == b.criteria

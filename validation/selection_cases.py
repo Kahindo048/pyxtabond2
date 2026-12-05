@@ -43,6 +43,7 @@ class SelCase:
     tag: str
     case: Case
     lags: tuple[tuple[str, tuple[int, ...]], ...]
+    instrument_lags: tuple[int | None, ...] = ()
     note: str = field(default="", compare=False)
 
     @property
@@ -52,7 +53,23 @@ class SelCase:
     def python_kwargs(self) -> dict[str, Any]:
         kw = self.case.python_kwargs()
         kw["lags"] = self.lags_dict
+        if self.instrument_lags:
+            kw["instrument_lags"] = list(self.instrument_lags)
         return kw
+
+    def models(self) -> list[tuple[Case, dict[str, int]]]:
+        """Each candidate as a model (its instruments) and its orders, in the selection's order."""
+        out = []
+        for depth in self.instrument_lags or (None,):
+            case = self.case
+            if self.instrument_lags:
+                groups = tuple(
+                    g if g.style != "gmm" else replace(g, lag=_depth(g.lag[0], depth))
+                    for g in case.groups
+                )
+                case = replace(case, groups=groups)
+            out += [(case, orders) for orders in _grid(self).candidates()]
+        return out
 
     def selection(self) -> Any:
         """``select_lags(...)`` of the case."""
@@ -61,6 +78,10 @@ class SelCase:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
             return select_lags(data.load(self.case.data), **self.python_kwargs())
+
+
+def _depth(first: int, depth: int | None) -> tuple[int, int | None]:
+    return (first, None if depth is None else first + depth - 1)
 
 
 def _grid(sc: SelCase) -> Any:
@@ -162,6 +183,43 @@ SEL_CASES: tuple[SelCase, ...] = (
         ),
         (("n", (1, 2)), ("k", (0, 1, 2))),
     ),
+    # instrument lags selected too (D1, option b): difference GMM, two-step robust, abdata
+    SelCase(
+        "sel_ab_dil2r",
+        Case(
+            tag="",
+            data="abdata",
+            y="n",
+            x=("yr1980", "yr1981", "yr1982", "yr1983", "yr1984"),
+            groups=(
+                Group("gmm", ("n", "w"), (2, None)),
+                Group("iv", ("yr1980", "yr1981", "yr1982", "yr1983", "yr1984")),
+            ),
+            twostep=True,
+            robust=True,
+        ),
+        (("n", (1, 2)), ("w", (0, 1))),
+        instrument_lags=(1, 2, None),
+    ),
+    # instrument lags with system GMM, collapsed, one-step robust, predetermined x (lag 1)
+    SelCase(
+        "sel_sim_sil1rc",
+        Case(
+            tag="",
+            data="bench_200_10",
+            y="y",
+            x=("w",),
+            groups=(
+                Group("gmm", ("y",), (2, None), collapse=True),
+                Group("gmm", ("x",), (1, None), collapse=True),
+                Group("iv", ("w",)),
+            ),
+            system=True,
+            robust=True,
+        ),
+        (("y", (1, 2)), ("x", (0, 1))),
+        instrument_lags=(1, 3, None),
+    ),
 )
 BY_TAG = {sc.tag: sc for sc in SEL_CASES}
 
@@ -213,11 +271,11 @@ def _common_lines(sc: SelCase) -> list[str]:
     return lines
 
 
-def candidate_command(sc: SelCase, orders: dict[str, int]) -> str:
-    """``xtabond2 ... if pyx_common, ...`` of one candidate."""
+def candidate_command(sc: SelCase, orders: dict[str, int], case: Case | None = None) -> str:
+    """``xtabond2 ... if pyx_common, ...`` of one candidate (``case``: its instruments)."""
     grid = _grid(sc)
     x = tuple(_names([*grid.regressors(orders), *sc.case.x]))
-    command = replace(sc.case, x=x).stata_command()
+    command = replace(case or sc.case, x=x).stata_command()
     head, options = command.split(", ", 1)
     return f"{head} if pyx_common, {options}"
 
@@ -239,11 +297,11 @@ def render_do() -> str:
         lines += ["", f'use "../data/{sc.case.data}.dta", clear', f"xtset {unit} {time}"]
         lines += _common_lines(sc)
         sargan = int(not (sc.case.twostep or sc.case.robust))
-        for i, orders in enumerate(_grid(sc).candidates()):
+        for i, (case, orders) in enumerate(sc.models()):
             tag = f"{sc.tag}_c{i}"
             lines += [
                 f'di as txt _n "=== {tag} ==="',
-                f"capture noisily {candidate_command(sc, orders)}",
+                f"capture noisily {candidate_command(sc, orders, case)}",
                 f'if _rc di as err "case {tag} failed: " _rc',
                 f"else pyx_save_sel {tag} {sargan}",
             ]
@@ -269,7 +327,7 @@ def python_outputs(sc: SelCase) -> dict[str, dict[str, np.ndarray]]:
 
 
 def stata_outputs(sc: SelCase, golden: bool = False) -> dict[str, dict[str, np.ndarray]]:
-    n = len(_grid(sc).candidates())
+    n = len(sc.models())
     tags = [f"{sc.tag}_c{i}" for i in range(n)]
     if golden:
         master = json.loads(GOLDEN.read_text(encoding="utf-8"))["cases"]

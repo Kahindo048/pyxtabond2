@@ -5,7 +5,8 @@ variable and lags 0 to q of each other selected variable added to its regressors
 combination of the orders in ``lags``. They share the instruments given (``gmm_vars``,
 ``iv_vars``, ``gmm``, ``iv``: the same set for every candidate) and, by default, one common
 sample. Andrews and Lu's (2001) MMSC-BIC, -HQIC and -AIC rank them; a sequential
-general-to-specific method is reported too.
+general-to-specific method is reported too. ``instrument_lags`` adds the number of lags of the
+GMM-style instruments to the choice (decision D1, option b).
 """
 
 from __future__ import annotations
@@ -18,7 +19,7 @@ import pandas as pd
 from .._errors import DataError, SpecificationError, warn_user
 from ..data.operators import expand_name
 from ..estimation.spec import Xtabond2Spec
-from ..selection.candidates import LagGrid
+from ..selection.candidates import LagGrid, instrument_depths
 from ..selection.criteria import CRITERIA
 from ..selection.select import FILTERS, select
 from .panel import PanelData
@@ -59,6 +60,7 @@ def select_lags(  # noqa: PLR0913
     common_sample: bool = True,
     require: Sequence[str] = (),
     alpha: float = 0.05,
+    instrument_lags: Iterable[int | None] | None = None,
 ) -> LagSelectionResult:
     """
     Choose the number of lags of the dependent variable and of the regressors.
@@ -99,12 +101,19 @@ def select_lags(  # noqa: PLR0913
         Default: none excluded.
     alpha : float, optional
         Level of the validity flags and of the sequential method's tests. Default 0.05.
+    instrument_lags : iterable of int or None, optional
+        Numbers of lags of the GMM-style instruments to try as well: m gives each GMM-style
+        group starting at lag a the range ``lag(a, a+m-1)``, None every available lag (each
+        group keeps its first lag). The candidates are then every depth by every combination
+        of ``lags``; the criteria compare them all (Andrews and Lu's criteria select moments
+        too), the sequential method uses the first depth. Example: ``[1, 2, 3, None]``.
+        Default: the instruments as given, for every candidate.
 
     Returns
     -------
     LagSelectionResult
         ``summary()``, ``table``, ``selected``, ``choices``, ``best_model()``, ``to_latex()``,
-        ``plot()``.
+        ``plot()``; ``selected_gmm`` with ``instrument_lags``.
 
     Examples
     --------
@@ -164,6 +173,7 @@ def select_lags(  # noqa: PLR0913
         common_sample=common_sample,
         require=require,
         alpha=alpha,
+        instrument_lags=instrument_lags,
     )
 
 
@@ -177,6 +187,7 @@ def run_selection(  # noqa: PLR0913
     common_sample: bool,
     require: Sequence[str],
     alpha: float,
+    instrument_lags: Iterable[int | None] | None = None,
 ) -> LagSelectionResult:
     """Check the selection options, run it, and wrap it (``model_args``: for ``best_model``)."""
     if criterion not in _CRITERIA:
@@ -191,6 +202,13 @@ def run_selection(  # noqa: PLR0913
     if spec.cluster is not None and spec.cluster not in df.columns:
         raise DataError(f"cluster column {spec.cluster!r} not found in df.")
     grid = LagGrid.build(spec.dep_var, lags)
+    depths: tuple[int | None, ...] = ()
+    if instrument_lags is not None:
+        depths = instrument_depths(instrument_lags)
+        if not spec.gmm:
+            raise SpecificationError(
+                "instrument_lags needs GMM-style instruments (gmm_vars or gmm)."
+            )
     for name in spec.x_vars:
         ops = expand_name(name)
         base = {op.var for op in ops} if ops is not None else {name}
@@ -220,18 +238,25 @@ def run_selection(  # noqa: PLR0913
         use_common_sample=common_sample,
         alpha=alpha,
         require=tuple(require),
+        instrument_lags=depths,
     )
-    return LagSelectionResult(fit, _refit(df, model_args))
+    return LagSelectionResult(fit, _refit(df, model_args), spec.gmm)
 
 
 def _refit(
     df: pd.DataFrame, model_args: dict[str, Any]
-) -> Callable[[Sequence[str]], PyXtabond2Results]:
-    """Function that fits one candidate on its full sample (``best_model``)."""
+) -> Callable[..., PyXtabond2Results]:
+    """Function that fits one candidate on its full sample (``best_model``).
 
-    def refit(regressors: Sequence[str]) -> PyXtabond2Results:
+    ``gmm``: the candidate's GMM-style groups, when the selection chose their lags.
+    """
+
+    def refit(regressors: Sequence[str], gmm: Sequence[Any] | None = None) -> PyXtabond2Results:
         from .estimator import PyXtabond2
 
-        return PyXtabond2(df, x_vars=list(regressors), **model_args).fit()
+        args = dict(model_args)
+        if gmm is not None:
+            args.update(gmm=list(gmm), gmm_vars=None)
+        return PyXtabond2(df, x_vars=list(regressors), **args).fit()
 
     return refit

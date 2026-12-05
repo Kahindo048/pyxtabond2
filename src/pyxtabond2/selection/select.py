@@ -7,13 +7,24 @@ candidates share everything but their regressors (the transforms do not depend o
 are complete, the instruments and the rows are the same): the system is built once, for the
 largest candidate, and each candidate takes its columns of X. With forward orthogonal
 deviations, a deviation averages the later rows where *that* candidate's regressors are
-observed, so each candidate builds its own system.
+observed, so each candidate builds its own system. With several instrument depths
+(``instrument_lags``), the candidates of each depth share their own system.
+
+**Parallel loop** (plan point G.2.2). The fits are independent and the kernels release the
+GIL, so the candidates run in a pool of threads (half the logical cores, at most one per
+candidate) once the first one, run alone, has started Numba's threading layer, provided that
+layer accepts concurrent calls (``omp``, ``tbb``; otherwise serially). Measured on 4 cores and
+8 threads, 9 candidates, system two-step robust: N = 1 000, T = 10, not collapsed, 1.63 s
+serially against 0.44 s with 4 threads; N = 5 000, T = 20, collapsed, 3.9-4.3 s against
+2.5-2.9 s. Each fit does the same operations in either case: the results are the same bit for bit.
 """
 
 from __future__ import annotations
 
 import math
-from collections.abc import Sequence
+import os
+from collections.abc import Callable, Sequence
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import replace
 
 import numpy as np
@@ -28,7 +39,8 @@ from ..estimation.fit import fit
 from ..estimation.prepare import Prepared, prepare
 from ..estimation.spec import Xtabond2Spec
 from ..estimation.tests import diagnose
-from .candidates import LagGrid, common_sample
+from ..kernels._jit import concurrent_calls_safe
+from .candidates import LagGrid, common_sample, with_depth
 from .criteria import CRITERIA, mmsc
 from .sequential import sequential_choice
 
@@ -48,9 +60,11 @@ def select(  # noqa: PLR0913
     use_common_sample: bool = True,
     alpha: float = 0.05,
     require: Sequence[str] = (),
+    instrument_lags: Sequence[int | None] = (),
 ) -> LagSelectionFit:
     """Fit the candidates of ``grid`` on ``base`` (its ``x_vars``: regressors in every candidate).
 
+    ``instrument_lags``: depths of the GMM-style instruments to try (empty: ``base``'s own).
     ``df_clean`` is left as it is (each preparation works on a copy).
     """
     largest = [*grid.regressors(grid.largest()), *base.x_vars]
@@ -59,23 +73,38 @@ def select(  # noqa: PLR0913
         touse = common_sample(
             df_clean, layout, [base.dep_var, *largest], orthogonal=base.orthogonal
         )
-    shared = None
-    if touse is not None and not base.orthogonal:
-        shared = prepare(df_clean.copy(), layout, replace(base, x_vars=tuple(largest)), touse=touse)
-
     columns = set(df_clean.columns)
-    fits = []
-    for orders in grid.candidates():
-        regressors = (*grid.regressors(orders), *base.x_vars)
-        spec = replace(base, x_vars=regressors)
-        try:
-            if shared is not None:
-                prepared = _columns_of(shared, expand_names(regressors, columns)[0])
-            else:
-                prepared = prepare(df_clean.copy(), layout, spec, touse=touse)
-            fits.append(_candidate(prepared, grid, orders, regressors, alpha))
-        except (PyXtabond2Error, np.linalg.LinAlgError) as exc:
-            fits.append(_failed(orders, regressors, str(exc)))
+    jobs: list[Callable[[], CandidateFit]] = []
+    first_block = len(grid.candidates())
+    for depth in instrument_lags or (None,):
+        spec_d = replace(base, gmm=with_depth(base.gmm, depth)) if instrument_lags else base
+        shared = None
+        if touse is not None and not base.orthogonal:
+            spec_big = replace(spec_d, x_vars=tuple(largest))
+            shared = prepare(df_clean.copy(), layout, spec_big, touse=touse)
+        for orders in grid.candidates():
+
+            def job(
+                orders: dict[str, int] = orders,
+                spec_d: Xtabond2Spec = spec_d,
+                shared: Prepared | None = shared,
+                depth: int | None = depth,
+            ) -> CandidateFit:
+                regressors = (*grid.regressors(orders), *base.x_vars)
+                try:
+                    if shared is not None:
+                        prepared = _columns_of(shared, expand_names(regressors, columns)[0])
+                    else:
+                        spec = replace(spec_d, x_vars=regressors)
+                        prepared = prepare(df_clean.copy(), layout, spec, touse=touse)
+                    cand = _candidate(prepared, grid, orders, regressors, alpha)
+                except (PyXtabond2Error, np.linalg.LinAlgError) as exc:
+                    cand = _failed(orders, regressors, str(exc))
+                gmm_lags = tuple((g.lag[0], g.lag[1]) for g in spec_d.gmm)
+                return replace(cand, gmm_lags=gmm_lags, instrument_lags=depth)
+
+            jobs.append(job)
+    fits = _run(jobs)
 
     done = [c for c in fits if c.error is None]
     if use_common_sample and len({(c.n_obs, c.n_groups) for c in done}) > 1:
@@ -85,7 +114,8 @@ def select(  # noqa: PLR0913
             "criteria are not strictly comparable."
         )
     choices: dict[str, int | None] = {name: _argmin(fits, name, require) for name in CRITERIA}
-    seq, path = sequential_choice(grid, fits, alpha)
+    # the Wald tests of the last lags do not rank instrument sets: first depth only
+    seq, path = sequential_choice(grid, fits[:first_block], alpha)
     choices["sequential"] = seq
     return LagSelectionFit(
         dep_var=base.dep_var,
@@ -99,7 +129,20 @@ def select(  # noqa: PLR0913
         j_name=_j_name(base),
         alpha=alpha,
         require=tuple(require),
+        instrument_lags=tuple(instrument_lags),
     )
+
+
+def _run(jobs: Sequence[Callable[[], CandidateFit]]) -> list[CandidateFit]:
+    """Run the candidates' fits, in a pool of threads when it is safe and useful."""
+    if not jobs:
+        return []
+    first = jobs[0]()
+    workers = min(len(jobs) - 1, (os.cpu_count() or 1) // 2)
+    if workers < 2 or not concurrent_calls_safe():
+        return [first, *(job() for job in jobs[1:])]
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        return [first, *pool.map(lambda job: job(), jobs[1:])]
 
 
 def _columns_of(shared: Prepared, names: list[str]) -> Prepared:

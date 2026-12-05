@@ -266,4 +266,112 @@ di as txt _n "=== sel_ab_dfod2r_c5 ==="
 capture noisily xtabond2 n L.n L2.n k L.k L2.k w yr1980 yr1981 yr1982 yr1983 yr1984 if pyx_common, gmm(n, lag(2 4)) iv(w L.w k L.k L2.k yr1980 yr1981 yr1982 yr1983 yr1984) noleveleq twostep robust orthogonal
 if _rc di as err "case sel_ab_dfod2r_c5 failed: " _rc
 else pyx_save_sel sel_ab_dfod2r_c5 0
+
+use "../data/abdata.dta", clear
+xtset id year
+capture drop pyx_*
+gen byte pyx_obs = !missing(n, L.n, L2.n, w, L.w, yr1980, yr1981, yr1982, yr1983, yr1984)
+gen byte pyx_common = pyx_obs & L.pyx_obs == 1
+di as txt _n "=== sel_ab_dil2r_c0 ==="
+capture noisily xtabond2 n L.n w yr1980 yr1981 yr1982 yr1983 yr1984 if pyx_common, gmm(n w, lag(2 2)) iv(yr1980 yr1981 yr1982 yr1983 yr1984) noleveleq twostep robust
+if _rc di as err "case sel_ab_dil2r_c0 failed: " _rc
+else pyx_save_sel sel_ab_dil2r_c0 0
+di as txt _n "=== sel_ab_dil2r_c1 ==="
+capture noisily xtabond2 n L.n w L.w yr1980 yr1981 yr1982 yr1983 yr1984 if pyx_common, gmm(n w, lag(2 2)) iv(yr1980 yr1981 yr1982 yr1983 yr1984) noleveleq twostep robust
+if _rc di as err "case sel_ab_dil2r_c1 failed: " _rc
+else pyx_save_sel sel_ab_dil2r_c1 0
+di as txt _n "=== sel_ab_dil2r_c2 ==="
+capture noisily xtabond2 n L.n L2.n w yr1980 yr1981 yr1982 yr1983 yr1984 if pyx_common, gmm(n w, lag(2 2)) iv(yr1980 yr1981 yr1982 yr1983 yr1984) noleveleq twostep robust
+if _rc di as err "case sel_ab_dil2r_c2 failed: " _rc
+else pyx_save_sel sel_ab_dil2r_c2 0
+di as txt _n "=== sel_ab_dil2r_c3 ==="
+capture noisily xtabond2 n L.n L2.n w L.w yr1980 yr1981 yr1982 yr1983 yr1984 if pyx_common, gmm(n w, lag(2 2)) iv(yr1980 yr1981 yr1982 yr1983 yr1984) noleveleq twostep robust
+if _rc di as err "case sel_ab_dil2r_c3 failed: " _rc
+else pyx_save_sel sel_ab_dil2r_c3 0
+di as txt _n "=== sel_ab_dil2r_c4 ==="
+capture noisily xtabond2 n L.n w yr1980 yr1981 yr1982 yr1983 yr1984 if pyx_common, gmm(n w, lag(2 3)) iv(yr1980 yr1981 yr1982 yr1983 yr1984) noleveleq twostep robust
+if _rc di as err "case sel_ab_dil2r_c4 failed: " _rc
+else pyx_save_sel sel_ab_dil2r_c4 0
+di as txt _n "=== sel_ab_dil2r_c5 ==="
+capture noisily xtabond2 n L.n w L.w yr1980 yr1981 yr1982 yr1983 yr1984 if pyx_common, gmm(n w, lag(2 3)) iv(yr1980 yr1981 yr1982 yr1983 yr1984) noleveleq twostep robust
+if _rc di as err "case sel_ab_dil2r_c5 failed: " _rc
+else pyx_save_sel sel_ab_dil2r_c5 0
+di as txt _n "=== sel_ab_dil2r_c6 ==="
+capture noisily xtabond2 n L.n L2.n w yr1980 yr1981 yr1982 yr1983 yr1984 if pyx_common, gmm(n w, lag(2 3)) iv(yr1980 yr1981 yr1982 yr1983 yr1984) noleveleq twostep robust
+if _rc di as err "case sel_ab_dil2r_c6 failed: " _rc
+else pyx_save_sel sel_ab_dil2r_c6 0
+di as txt _n "=== sel_ab_dil2r_c7 ==="
+capture noisily xtabond2 n L.n L2.n w L.w yr1980 yr1981 yr1982 yr1983 yr1984 if pyx_common, gmm(n w, lag(2 3)) iv(yr1980 yr1981 yr1982 yr1983 yr1984) noleveleq twostep robust
+if _rc di as err "case sel_ab_dil2r_c7 failed: " _rc
+else pyx_save_sel sel_ab_dil2r_c7 0
+di as txt _n "=== sel_ab_dil2r_c8 ==="
+capture noisily xtabond2 n L.n w yr1980 yr1981 yr1982 yr1983 yr1984 if pyx_common, gmm(n w, lag(2 .)) iv(yr1980 yr1981 yr1982 yr1983 yr1984) noleveleq twostep robust
+if _rc di as err "case sel_ab_dil2r_c8 failed: " _rc
+else pyx_save_sel sel_ab_dil2r_c8 0
+di as txt _n "=== sel_ab_dil2r_c9 ==="
+capture noisily xtabond2 n L.n w L.w yr1980 yr1981 yr1982 yr1983 yr1984 if pyx_common, gmm(n w, lag(2 .)) iv(yr1980 yr1981 yr1982 yr1983 yr1984) noleveleq twostep robust
+if _rc di as err "case sel_ab_dil2r_c9 failed: " _rc
+else pyx_save_sel sel_ab_dil2r_c9 0
+di as txt _n "=== sel_ab_dil2r_c10 ==="
+capture noisily xtabond2 n L.n L2.n w yr1980 yr1981 yr1982 yr1983 yr1984 if pyx_common, gmm(n w, lag(2 .)) iv(yr1980 yr1981 yr1982 yr1983 yr1984) noleveleq twostep robust
+if _rc di as err "case sel_ab_dil2r_c10 failed: " _rc
+else pyx_save_sel sel_ab_dil2r_c10 0
+di as txt _n "=== sel_ab_dil2r_c11 ==="
+capture noisily xtabond2 n L.n L2.n w L.w yr1980 yr1981 yr1982 yr1983 yr1984 if pyx_common, gmm(n w, lag(2 .)) iv(yr1980 yr1981 yr1982 yr1983 yr1984) noleveleq twostep robust
+if _rc di as err "case sel_ab_dil2r_c11 failed: " _rc
+else pyx_save_sel sel_ab_dil2r_c11 0
+
+use "../data/bench_200_10.dta", clear
+xtset id t
+capture drop pyx_*
+gen byte pyx_obs = !missing(y, L.y, L2.y, x, L.x, w)
+gen byte pyx_common = pyx_obs & L.pyx_obs == 1
+di as txt _n "=== sel_sim_sil1rc_c0 ==="
+capture noisily xtabond2 y L.y x w if pyx_common, gmm(y, lag(2 2) collapse) gmm(x, lag(1 1) collapse) iv(w) robust
+if _rc di as err "case sel_sim_sil1rc_c0 failed: " _rc
+else pyx_save_sel sel_sim_sil1rc_c0 0
+di as txt _n "=== sel_sim_sil1rc_c1 ==="
+capture noisily xtabond2 y L.y x L.x w if pyx_common, gmm(y, lag(2 2) collapse) gmm(x, lag(1 1) collapse) iv(w) robust
+if _rc di as err "case sel_sim_sil1rc_c1 failed: " _rc
+else pyx_save_sel sel_sim_sil1rc_c1 0
+di as txt _n "=== sel_sim_sil1rc_c2 ==="
+capture noisily xtabond2 y L.y L2.y x w if pyx_common, gmm(y, lag(2 2) collapse) gmm(x, lag(1 1) collapse) iv(w) robust
+if _rc di as err "case sel_sim_sil1rc_c2 failed: " _rc
+else pyx_save_sel sel_sim_sil1rc_c2 0
+di as txt _n "=== sel_sim_sil1rc_c3 ==="
+capture noisily xtabond2 y L.y L2.y x L.x w if pyx_common, gmm(y, lag(2 2) collapse) gmm(x, lag(1 1) collapse) iv(w) robust
+if _rc di as err "case sel_sim_sil1rc_c3 failed: " _rc
+else pyx_save_sel sel_sim_sil1rc_c3 0
+di as txt _n "=== sel_sim_sil1rc_c4 ==="
+capture noisily xtabond2 y L.y x w if pyx_common, gmm(y, lag(2 4) collapse) gmm(x, lag(1 3) collapse) iv(w) robust
+if _rc di as err "case sel_sim_sil1rc_c4 failed: " _rc
+else pyx_save_sel sel_sim_sil1rc_c4 0
+di as txt _n "=== sel_sim_sil1rc_c5 ==="
+capture noisily xtabond2 y L.y x L.x w if pyx_common, gmm(y, lag(2 4) collapse) gmm(x, lag(1 3) collapse) iv(w) robust
+if _rc di as err "case sel_sim_sil1rc_c5 failed: " _rc
+else pyx_save_sel sel_sim_sil1rc_c5 0
+di as txt _n "=== sel_sim_sil1rc_c6 ==="
+capture noisily xtabond2 y L.y L2.y x w if pyx_common, gmm(y, lag(2 4) collapse) gmm(x, lag(1 3) collapse) iv(w) robust
+if _rc di as err "case sel_sim_sil1rc_c6 failed: " _rc
+else pyx_save_sel sel_sim_sil1rc_c6 0
+di as txt _n "=== sel_sim_sil1rc_c7 ==="
+capture noisily xtabond2 y L.y L2.y x L.x w if pyx_common, gmm(y, lag(2 4) collapse) gmm(x, lag(1 3) collapse) iv(w) robust
+if _rc di as err "case sel_sim_sil1rc_c7 failed: " _rc
+else pyx_save_sel sel_sim_sil1rc_c7 0
+di as txt _n "=== sel_sim_sil1rc_c8 ==="
+capture noisily xtabond2 y L.y x w if pyx_common, gmm(y, lag(2 .) collapse) gmm(x, lag(1 .) collapse) iv(w) robust
+if _rc di as err "case sel_sim_sil1rc_c8 failed: " _rc
+else pyx_save_sel sel_sim_sil1rc_c8 0
+di as txt _n "=== sel_sim_sil1rc_c9 ==="
+capture noisily xtabond2 y L.y x L.x w if pyx_common, gmm(y, lag(2 .) collapse) gmm(x, lag(1 .) collapse) iv(w) robust
+if _rc di as err "case sel_sim_sil1rc_c9 failed: " _rc
+else pyx_save_sel sel_sim_sil1rc_c9 0
+di as txt _n "=== sel_sim_sil1rc_c10 ==="
+capture noisily xtabond2 y L.y L2.y x w if pyx_common, gmm(y, lag(2 .) collapse) gmm(x, lag(1 .) collapse) iv(w) robust
+if _rc di as err "case sel_sim_sil1rc_c10 failed: " _rc
+else pyx_save_sel sel_sim_sil1rc_c10 0
+di as txt _n "=== sel_sim_sil1rc_c11 ==="
+capture noisily xtabond2 y L.y L2.y x L.x w if pyx_common, gmm(y, lag(2 .) collapse) gmm(x, lag(1 .) collapse) iv(w) robust
+if _rc di as err "case sel_sim_sil1rc_c11 failed: " _rc
+else pyx_save_sel sel_sim_sil1rc_c11 0
 exit, clear

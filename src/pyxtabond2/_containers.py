@@ -134,7 +134,8 @@ class CandidateFit:
     (``bic``, ``hqic``, ``aic``). ``last_lag_p``: p-value of each variable's deepest lag, as in
     the coefficient table. ``flags``: reasons the candidate fails a validity filter (``ar2``,
     ``hansen``, ``instruments``); ``error``: why it could not be estimated (then every number
-    is NaN).
+    is NaN). ``gmm_lags``: the lag range of each GMM-style instrument group; ``instrument_lags``:
+    the depth tried (when the selection tries several, ``LagSelectionFit.instrument_lags``).
     """
 
     orders: dict[str, int]
@@ -153,6 +154,8 @@ class CandidateFit:
     criteria: dict[str, float]
     flags: tuple[str, ...] = ()
     error: str | None = None
+    gmm_lags: tuple[tuple[int, int | None], ...] = ()
+    instrument_lags: int | None = None
 
     @property
     def valid(self) -> bool:
@@ -168,7 +171,10 @@ class LagSelectionFit:
     candidate (``None`` when no candidate is eligible); ``criterion`` names the one reported
     as *the* choice. ``sequential_path``: the candidates the sequential method went through,
     from the most general. ``j_name``: ``"Hansen"`` or ``"Sargan"``. ``require``: the filters
-    that exclude a candidate from the choice.
+    that exclude a candidate from the choice. ``instrument_lags``: the depths of the GMM-style
+    instruments tried (``None``: every lag), empty when they are not selected; the candidates
+    are then every depth (slowest) by every combination of orders, and the sequential method
+    runs on the first depth.
     """
 
     dep_var: str
@@ -182,6 +188,7 @@ class LagSelectionFit:
     j_name: str
     alpha: float
     require: tuple[str, ...]
+    instrument_lags: tuple[int | None, ...] = ()
 
     @property
     def selected(self) -> int | None:

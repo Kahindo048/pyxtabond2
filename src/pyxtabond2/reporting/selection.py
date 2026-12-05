@@ -25,12 +25,20 @@ _SHORT_LABEL = {"bic": "BIC", "hqic": "HQIC", "aic": "AIC", "sequential": "seq."
 _FILTER_LABEL = {"ar2": "AR(2)", "hansen": "J", "instruments": "instr>groups"}
 
 
+def depth_text(depth: int | None) -> str:
+    """Write a number of lags of the GMM-style instruments (``all``: every available lag)."""
+    return "all" if depth is None else str(depth)
+
+
 def orders_text(fit: LagSelectionFit, index: int | None) -> str:
     """``y=2, x=1`` for a candidate (``none`` when there is no choice)."""
     if index is None:
         return "none"
-    orders = fit.candidates[index].orders
-    return ", ".join(f"{v}={orders[v]}" for v in fit.variables)
+    cand = fit.candidates[index]
+    text = ", ".join(f"{v}={cand.orders[v]}" for v in fit.variables)
+    if fit.instrument_lags:
+        text += f"; instrument lags {depth_text(cand.instrument_lags)}"
+    return text
 
 
 def selection_frame(fit: LagSelectionFit) -> pd.DataFrame:
@@ -42,6 +50,8 @@ def selection_frame(fit: LagSelectionFit) -> pd.DataFrame:
     rows = []
     for i, c in enumerate(fit.candidates):
         row: dict[str, Any] = {v: c.orders[v] for v in fit.variables}
+        if fit.instrument_lags:
+            row["instr. lags"] = depth_text(c.instrument_lags)
         row.update(
             {
                 "N": c.n_obs,
@@ -97,6 +107,15 @@ def selection_text(fit: LagSelectionFit) -> str:
         "=" * width,
         f"Dependent variable : {fit.dep_var}",
         f"Orders tried       : {_ranges_text(fit)}",
+        *(
+            [
+                "Instrument lags    : "
+                + ", ".join(depth_text(d) for d in fit.instrument_lags)
+                + " (GMM-style groups: lag(a, a+m-1); sequential: the first)"
+            ]
+            if fit.instrument_lags
+            else []
+        ),
         f"Candidates         : {len(fit.candidates)}",
         f"Sample             : {sample}",
         f"Statistic J        : {fit.j_name}",
@@ -173,7 +192,12 @@ def plot_criteria(fit: LagSelectionFit, ax: Any = None) -> Any:
                 "plot() needs matplotlib: pip install 'pyxtabond2[plot]' (or matplotlib)."
             ) from exc
         _, ax = plt.subplots(figsize=(max(6.0, 0.6 * len(fit.candidates)), 4.0))
-    labels = ["(" + ",".join(str(c.orders[v]) for v in fit.variables) + ")" for c in fit.candidates]
+    labels = []
+    for c in fit.candidates:
+        parts = [str(c.orders[v]) for v in fit.variables]
+        if fit.instrument_lags:
+            parts.append("m=" + depth_text(c.instrument_lags))
+        labels.append("(" + ",".join(parts) + ")")
     positions = range(len(fit.candidates))
     for name in ("bic", "hqic", "aic"):
         values = [c.criteria[name] for c in fit.candidates]
@@ -183,7 +207,8 @@ def plot_criteria(fit: LagSelectionFit, ax: Any = None) -> Any:
             ax.plot([best], [values[best]], marker="*", markersize=14, color=line.get_color())
     ax.set_xticks(list(positions))
     ax.set_xticklabels(labels, rotation=45, ha="right")
-    ax.set_xlabel("lag orders (" + ", ".join(fit.variables) + ")")
+    names = [*fit.variables, *(["instrument lags"] if fit.instrument_lags else [])]
+    ax.set_xlabel("lag orders (" + ", ".join(names) + ")")
     ax.set_ylabel("criterion (smaller is better)")
     ax.legend()
     return ax
