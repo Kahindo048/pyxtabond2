@@ -53,10 +53,20 @@ def drop_zero_columns(Z: np.ndarray) -> np.ndarray:
 def _drop_zero_columns(Z: np.ndarray) -> tuple[np.ndarray, np.ndarray | None]:
     """Z without its all-zero columns, and the mask of the columns kept (None: all kept)."""
     # Stata: xtabond2.mata:300-310 (instruments with no non-zero value are dropped)
-    non_zero_cols = ~np.all(Z == 0, axis=0)
-    if np.any(~non_zero_cols):
-        return Z[:, non_zero_cols], non_zero_cols
-    return Z, None
+    kept = np.any(Z != 0, axis=0)
+    if kept.all():
+        return Z, None
+    # take() on integer columns: a boolean mask on axis 1 copies several times slower.
+    return np.take(Z, np.flatnonzero(kept), axis=1), kept
+
+
+def _usable_block(Z: np.ndarray, valid: np.ndarray) -> tuple[np.ndarray, np.ndarray | None]:
+    """``_drop_zero_columns(Z[valid])`` in one copy: the rows and the kept columns at once."""
+    kept = np.any((Z != 0)[valid], axis=0)
+    rows = np.flatnonzero(valid)
+    if kept.all():
+        return Z[rows], None
+    return Z[np.ix_(rows, np.flatnonzero(kept))], kept
 
 
 def check_identification(Z: np.ndarray, k_vars: int) -> int:
@@ -187,7 +197,7 @@ def fit(spec: Xtabond2Spec, system: GMMSystem, *, full_diagnostics: bool = True)
     valid = usable_rows(system.y, system.X, system.Z)
     y = system.y[valid]
     X = system.X[valid]
-    Z, kept = _drop_zero_columns(system.Z[valid])
+    Z, kept = _usable_block(system.Z, valid)
     z_tests = None
     if system.z_columns is not None:
         z_tests = system.z_columns.exclude

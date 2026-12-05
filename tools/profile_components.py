@@ -46,7 +46,7 @@ COMPONENTS: dict[str, tuple[str, ...]] = {
     "instruments (Z)": ("pyxtabond2.instruments.builder:instrument_matrix",),
     "stacking": ("pyxtabond2.instruments.stack:build_system",),
     "zero columns, rank": (
-        "pyxtabond2.estimation.fit:_drop_zero_columns",
+        "pyxtabond2.estimation.fit:_usable_block",
         "pyxtabond2.estimation.fit:check_identification",
     ),
     "W1 (Z'HZ)": ("pyxtabond2.core.gmm:one_step_moments",),
