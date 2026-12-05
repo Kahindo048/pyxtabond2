@@ -11,13 +11,16 @@ and the tests of :mod:`pyxtabond2.estimation`, and returns
 
 from __future__ import annotations
 
+import warnings
+
 import numpy as np
 import pandas as pd
 
-from .._errors import DataError
+from .._errors import DataError, PyXtabond2Warning
 from ..data.panel import numeric_columns
 from ..estimation.diff_sargan import diff_in_hansen, full_statistic
 from ..estimation.fit import fit as fit_model
+from ..estimation.notices import fit_notices
 from ..estimation.spec import Xtabond2Spec, validate_options
 from ..estimation.tests import diagnose
 from ..instruments.builder import instrument_matrix
@@ -318,6 +321,13 @@ class PyXtabond2:
                 result, small=self.small, h=self.h, orthogonal=self.orthogonal,
                 arlevels=self.arlevels, artests=self.artests, diff_sargan=diff_sargan_results,
             ).as_dict()
+            # Stata's estimation warnings (new in 0.1.0, hence warnings and not print);
+            # stacklevel 3 points at the user's .fit() call.
+            for notice in fit_notices(
+                result, twostep=self.twostep, robust=self.robust,
+                diff_tests=bool(diff_sargan_results),
+            ):
+                warnings.warn(notice, PyXtabond2Warning, stacklevel=3)
         # else: PyXtabond2Results.__init__ only reads engine/beta/se to build coefficients,
         # t-stats, p-values and CIs; diag is read by summary()/export only, so an empty dict
         # is safe for the internal repeated fits, which only read .beta/.se.

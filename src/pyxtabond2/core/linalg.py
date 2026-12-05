@@ -129,7 +129,16 @@ def moment_weight(S: np.ndarray) -> np.ndarray:
     replaces it by the Cholesky inverse).
     """
     # Stata: xtabond2.mata:465,598
+    return moment_weight_dropped(S)[0]
+
+
+def moment_weight_dropped(S: np.ndarray) -> tuple[np.ndarray, int]:
+    """Return :func:`moment_weight` together with the number of pivots ``invsym`` dropped.
+
+    A positive count is Mata's ``diag0cnt(A2)``: S is singular (xtabond2.mata:467).
+    """
+    # Stata: xtabond2.mata:465-471
     W, dropped = invsym_dropped(S)
     if dropped:
-        return W
-    return np.linalg.pinv(S)
+        return W, dropped
+    return np.linalg.pinv(S), 0

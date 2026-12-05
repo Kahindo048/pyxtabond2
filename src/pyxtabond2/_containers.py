@@ -30,6 +30,8 @@ class GMMFit:
     ``small`` and ``cluster()``, 1 otherwise). ``beta`` and ``se`` are the reported estimates
     (``None`` in a view built from a ``GMMEngine``). ``z_tests[i, c]`` tells whether the i-th
     difference-in-Hansen test drops column c of ``Z`` (``instruments.builder.ZColumns``).
+    ``S_dropped`` counts the pivots ``invsym`` dropped when inverting the robust moment
+    covariance (two-step S2, or the one-step robust S behind the Hansen test): S was singular.
     """
 
     y: np.ndarray
@@ -63,6 +65,7 @@ class GMMFit:
     V_unscaled: np.ndarray | None = None
     S_scale: float = 1.0
     z_tests: np.ndarray | None = None
+    S_dropped: int = 0
 
     @property
     def n_obs(self) -> int:
