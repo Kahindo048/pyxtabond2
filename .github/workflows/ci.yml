@@ -50,6 +50,23 @@ jobs:
       - run: pip install -e ".[dev]"
       - run: python -m pytest -q
 
+  coverage:
+    name: Coverage (90% outside reporting/)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: python -m pytest -q --cov=pyxtabond2 --cov-report=
+      # coverage does not see inside compiled kernels: their tests run again without the JIT
+      - run: python -m pytest -q --cov=pyxtabond2 --cov-append --cov-report= tests/unit/test_kernels.py tests/unit/test_z_cross.py
+        env:
+          NUMBA_DISABLE_JIT: "1"
+      - run: python -m coverage report --omit "*/reporting/*" --skip-covered --fail-under=90
+
   package:
     name: Wheel and sdist, clean install
     runs-on: ubuntu-latest
