@@ -86,13 +86,15 @@ def build_system(
     unit_labels: np.ndarray,
     cluster_codes: np.ndarray | None,
     z_columns: ZColumns | None = None,
+    touse: np.ndarray | None = None,
 ) -> GMMSystem:
     """Stack the observed rows of every unit (``unit_labels``: the panel id of each row).
 
     One pass of index arithmetic over all rows (F.2.2): each unit's transformed-equation rows,
     then its levels-equation rows, are taken from the columns and from Z's grid by position.
     A unit can miss whole periods: rows are placed on Z's grid by their period, never by
-    position in the unit.
+    position in the unit. ``touse`` (Stata's ``if``, one flag per panel row) keeps the rows
+    whose source row it flags, in both equations (``xtabond2.mata:249``).
     """
     # Stata: xtabond2.mata:225-300 (touse: rows with the equation's IV variables observed)
     T_span = panel.T_span
@@ -104,6 +106,10 @@ def build_system(
     # Source rows of the transformed equation: a first difference needs t >= 1; the deviation
     # of period t sits at t+1, which must lie on the grid.
     base_diff = (time + 1 < T_span) if orthogonal else (time >= 1)
+    base_level = time >= 1
+    if touse is not None:
+        base_diff = base_diff & touse
+        base_level = base_level & touse
     d_rows = np.flatnonzero(
         _observed(columns, iv_styles, base_diff, ("both", "diff"), trans_prefix)
     )
@@ -113,7 +119,7 @@ def build_system(
     X_parts = [_regressors(columns, [trans_prefix + x for x in x_vars], d_rows, const_diff)]
     t_parts = [time[d_rows] + shift]
     if system:
-        mask_level = _observed(columns, iv_styles, time >= 1, ("both", "level"), "")
+        mask_level = _observed(columns, iv_styles, base_level, ("both", "level"), "")
         l_rows = np.flatnonzero(mask_level)
         l_grid = unit[l_rows] * 2 * T_span + T_span + time[l_rows]
         y_parts.append(columns[dep_var][l_rows])
