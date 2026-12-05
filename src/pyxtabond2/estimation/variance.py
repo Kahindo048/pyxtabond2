@@ -47,10 +47,19 @@ def effective_obs(is_level: np.ndarray | None, n_obs: int) -> int:
 
 
 def onestep_robust_variance(
-    X: np.ndarray, Z: np.ndarray, W1: np.ndarray, V1: np.ndarray, S1: np.ndarray
+    X: np.ndarray,
+    Z: np.ndarray,
+    W1: np.ndarray,
+    V1: np.ndarray,
+    S1: np.ndarray,
+    XZ: np.ndarray | None = None,
 ) -> np.ndarray:
-    """One-step robust sandwich V1 (X'Z A1 S1 A1 Z'X) V1, before ``small``."""
+    """One-step robust sandwich V1 (X'Z A1 S1 A1 Z'X) V1, before ``small``.
+
+    ``XZ``: X'Z when already computed.
+    """
     # Stata: xtabond2.mata:470-480
-    XZ = X.T @ Z
+    if XZ is None:
+        XZ = X.T @ Z
     meat = XZ @ W1 @ S1 @ W1 @ XZ.T
     return V1 @ meat @ V1

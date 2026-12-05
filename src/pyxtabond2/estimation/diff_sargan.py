@@ -43,7 +43,7 @@ def full_statistic(fit: GMMFit, *, twostep: bool, robust: bool, h: int, orthogon
     # Stata: xtabond2.mata:415-426,525,603
     if twostep:
         assert fit.e2 is not None and fit.W2 is not None
-        return (fit.e2.T @ fit.Z @ fit.W2 @ fit.Z.T @ fit.e2)[0, 0]
+        return j_statistic(fit.e2, fit.Z, fit.W2)
     if robust:
         assert fit.hansen_1step_robust is not None
         return fit.hansen_1step_robust[0]
@@ -76,9 +76,11 @@ def _full_model(
 ) -> _FullModel:
     S = A1 = None
     if twostep or robust:
-        S = accumulate_S(fit.Z, fit.e1, fit.clusters)
-        if fit.S_scale != 1.0:
-            S = S * fit.S_scale
+        S = fit.S
+        if S is None:
+            S = accumulate_S(fit.Z, fit.e1, fit.clusters)
+            if fit.S_scale != 1.0:
+                S = S * fit.S_scale
     else:
         A1 = initial_moments(
             fit.Z,
@@ -89,7 +91,9 @@ def _full_model(
             orthogonal=orthogonal,
             t_index=fit.t_index,
         )
-    return _FullModel(fit.X.T @ fit.Z, fit.Z.T @ fit.y, S, A1)
+    XZ = fit.XZ if fit.XZ is not None else fit.X.T @ fit.Z
+    Zy = fit.Zy if fit.Zy is not None else fit.Z.T @ fit.y
+    return _FullModel(XZ, Zy, S, A1)
 
 
 def _restricted_statistic(

@@ -68,12 +68,20 @@ _GRAM_BYTES = 1 << 28
 
 
 def _sparse_rows(Z: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
-    """Z by rows (:func:`row_nonzeros`) when its density, on a sample of rows, is low."""
+    """Z by rows (:func:`row_nonzeros`) when its density, on a sample of rows, is low.
+
+    The sample is made of blocks of consecutive rows, each covering whole units: rows taken
+    at a fixed step can fall on the same period of every unit (the step a multiple of the
+    rows of a unit), whose instruments are not those of the others.
+    """
     n, m = Z.shape
     if n == 0 or m == 0:
         return None
-    sample = Z[:: max(1, n // 2000)]
-    if np.count_nonzero(sample) >= _SPARSE_DENSITY * sample.size:
+    block = 256
+    starts = np.unique(np.linspace(0, max(0, n - block), 8).astype(np.int64))
+    nonzero = sum(np.count_nonzero(Z[s : s + block]) for s in starts)
+    size = sum(min(block, n - s) for s in starts) * m
+    if nonzero >= _SPARSE_DENSITY * size:
         return None
     return row_nonzeros(np.ascontiguousarray(Z, dtype=np.float64))
 
@@ -174,14 +182,19 @@ def windmeijer(
     e2: np.ndarray,
     clusters: Partition,
     scale: float = 1.0,
+    *,
+    XZ: np.ndarray | None = None,
+    M1: np.ndarray | None = None,
 ) -> np.ndarray:
     """Windmeijer (2005) corrected two-step variance, symmetrised, before ``small``.
 
     ``scale`` multiplies each cluster's term of D as it multiplies S2 (``small`` with
-    ``cluster()``: N_c/(N_c - 1)).
+    ``cluster()``: N_c/(N_c - 1)). ``XZ`` (X'Z) and ``M1`` (``group_moments(Z, e1,
+    clusters)``, the rows behind S2) are computed when not given.
     """
     # Stata: xtabond2.mata:486-523
-    XZ = X.T @ Z
+    if XZ is None:
+        XZ = X.T @ Z
     VZXA1 = V1 @ XZ @ W1
     V1_robust = VZXA1 @ S2 @ VZXA1.T
     V1_robust = (V1_robust + V1_robust.T) / 2.0
@@ -190,7 +203,8 @@ def windmeijer(
     # the first term weights each row by its cluster's scalar, the second sums (Z_g a)' X_g.
     A2Ze = W2 @ (Z.T @ e2)  # not (W2 @ Z.T) @ e2, a k x n product
     a = A2Ze.reshape(-1)
-    M1 = group_moments(Z, e1, clusters)
+    if M1 is None:
+        M1 = group_moments(Z, e1, clusters)
     s_row = (M1 @ a)[clusters.group_of_rows()]
     Q = weighted_group_sums(
         np.ascontiguousarray(X, dtype=np.float64), Z @ a, clusters.offsets, clusters.kernel_order

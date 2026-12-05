@@ -27,7 +27,8 @@ def chi2_p(stat: float, df: int) -> float:
 def j_statistic(e: np.ndarray, Z: np.ndarray, W: np.ndarray) -> np.float64:
     """Return the quadratic form e'Z W Z'e (Hansen with W2, Sargan before scaling by sigma^2)."""
     # Stata: xtabond2.mata:420-426,525
-    return (e.T @ Z @ W @ Z.T @ e)[0, 0]
+    Ze = Z.T @ e  # one pass over Z
+    return (Ze.T @ W @ Ze)[0, 0]
 
 
 def sargan_sigma2(
@@ -198,6 +199,7 @@ def _ar_inputs(
         beta=fit.beta2 if fit.beta2 is not None else fit.beta1,
         y_lvl=fit.y_lvl,
         X_lvl=fit.X_lvl,
+        XZ=fit.XZ,
     )
 
 
@@ -228,6 +230,7 @@ class ARInputs:
     beta: np.ndarray
     y_lvl: list | None
     X_lvl: list | None
+    XZ: np.ndarray | None = None
 
 
 def ar_test(inp: ARInputs, lag: int) -> tuple[float, float]:
@@ -244,7 +247,8 @@ def ar_test(inp: ARInputs, lag: int) -> tuple[float, float]:
     else:
         _ar_sums_diff(inp, lag, acc)
 
-    m2VZXA = -2.0 * inp.V @ inp.X.T @ inp.Z @ inp.W
+    XZ = inp.XZ if inp.XZ is not None else inp.X.T @ inp.Z
+    m2VZXA = -2.0 * inp.V @ XZ @ inp.W
     d = acc.wHw + acc.Xw @ (m2VZXA @ acc.ZHw.T + inp.V_robust @ acc.Xw.T)
     if d[0, 0] <= 0:
         return np.nan, np.nan

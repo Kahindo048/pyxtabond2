@@ -14,7 +14,16 @@ import numpy as np
 
 from .._containers import GMMFit
 from .._errors import IdentificationError
-from ..core.gmm import accumulate_S, gmm_solve, gram, one_step_moments, windmeijer
+from ..core.gmm import (
+    _symmetric,
+    accumulate_S,
+    gmm_solve,
+    gmm_solve_cross,
+    gram,
+    group_moments,
+    one_step_moments,
+    windmeijer,
+)
 from ..core.hmatrix import _build_H
 from ..core.linalg import _inv_or_pinv, moment_weight_dropped
 from ..core.partition import Partition
@@ -142,7 +151,7 @@ class TwoStep:
     S2_dropped: int = 0
 
 
-def two_step(
+def two_step(  # noqa: PLR0913
     X: np.ndarray,
     Z: np.ndarray,
     y: np.ndarray,
@@ -151,20 +160,29 @@ def two_step(
     e1: np.ndarray,
     clusters: Partition,
     scale: float = 1.0,
+    *,
+    XZ: np.ndarray | None = None,
+    Zy: np.ndarray | None = None,
 ) -> TwoStep:
     """Two-step GMM from the one-step residuals, with the Windmeijer variance (before small).
 
     W2 is Mata's ``invsym(S2)``: when instruments outnumber clusters S2 is singular and that
     generalised inverse is not the Moore-Penrose one. ``scale`` multiplies S2 (and D), see
-    :func:`moment_scale`.
+    :func:`moment_scale`. ``XZ`` (X'Z) and ``Zy`` (Z'y) are computed when not given.
     """
     # Stata: xtabond2.mata:428-523
-    S2 = accumulate_S(Z, e1, clusters)
+    if XZ is None:
+        XZ = X.T @ Z
+    if Zy is None:
+        Zy = Z.T @ y
+    M1 = group_moments(Z, e1, clusters)  # S2 and Windmeijer's D share the cluster sums
+    S2 = _symmetric(M1.T @ M1)
     if scale != 1.0:
         S2 = S2 * scale
     W2, dropped = moment_weight_dropped(S2)
-    V2, beta2, e2 = gmm_solve(X, Z, y, W2)
-    V2_robust = windmeijer(X, Z, W1, V1, e1, S2, W2, V2, e2, clusters, scale)
+    V2, beta2 = gmm_solve_cross(XZ, Zy, W2)
+    e2 = y - X @ beta2
+    V2_robust = windmeijer(X, Z, W1, V1, e1, S2, W2, V2, e2, clusters, scale, XZ=XZ, M1=M1)
     return TwoStep(S2, W2, V2, beta2, e2, V2_robust, dropped)
 
 
@@ -221,7 +239,9 @@ def fit(spec: Xtabond2Spec, system: GMMSystem, *, full_diagnostics: bool = True)
         orthogonal=spec.orthogonal,
         t_index=t_index,
     )
-    V1, beta1, e1 = gmm_solve(X, Z, y, W1)
+    XZ, Zy = X.T @ Z, Z.T @ y  # once for the fit and its tests
+    V1, beta1 = gmm_solve_cross(XZ, Zy, W1)
+    e1 = y - X @ beta1
     base = GMMFit(
         y=y,
         X=X,
@@ -244,6 +264,8 @@ def fit(spec: Xtabond2Spec, system: GMMSystem, *, full_diagnostics: bool = True)
         V1=V1,
         beta1=beta1,
         e1=e1,
+        XZ=XZ,
+        Zy=Zy,
     )
     if spec.twostep:
         return _two_step_fit(spec, base)
@@ -254,9 +276,26 @@ def fit(spec: Xtabond2Spec, system: GMMSystem, *, full_diagnostics: bool = True)
 
 def _two_step_fit(spec: Xtabond2Spec, base: GMMFit) -> GMMFit:
     """Two-step: Windmeijer variance when robust, the plain two-step one otherwise."""
-    step = two_step(base.X, base.Z, base.y, base.W1, base.V1, base.e1, base.clusters, base.S_scale)
+    step = two_step(
+        base.X,
+        base.Z,
+        base.y,
+        base.W1,
+        base.V1,
+        base.e1,
+        base.clusters,
+        base.S_scale,
+        XZ=base.XZ,
+        Zy=base.Zy,
+    )
     base = replace(
-        base, W2=step.W2, V2=step.V2, beta2=step.beta2, e2=step.e2, S_dropped=step.S2_dropped
+        base,
+        W2=step.W2,
+        V2=step.V2,
+        beta2=step.beta2,
+        e2=step.e2,
+        S_dropped=step.S2_dropped,
+        S=step.S2,
     )
     qc = 1.0
     if spec.small:
@@ -277,7 +316,7 @@ def _one_step_robust_fit(spec: Xtabond2Spec, base: GMMFit, full_diagnostics: boo
     S1_robust = accumulate_S(base.Z, base.e1, base.clusters)
     if base.S_scale != 1.0:
         S1_robust = S1_robust * base.S_scale
-    V1_rob = onestep_robust_variance(base.X, base.Z, base.W1, base.V1, S1_robust)
+    V1_rob = onestep_robust_variance(base.X, base.Z, base.W1, base.V1, S1_robust, base.XZ)
     V1_rob_unscaled = V1_rob
     if spec.small:
         # xtabond2.mata:562-566: (NObs-1)/(NObs-k), as in two-step, times the cluster factor
@@ -291,7 +330,9 @@ def _one_step_robust_fit(spec: Xtabond2Spec, base: GMMFit, full_diagnostics: boo
     if full_diagnostics:
         # Roodman's trick (xtabond2.ado): a second step run only for the Hansen test.
         W2_hansen, dropped = moment_weight_dropped(S1_robust)
-        _, _, e2_hansen = gmm_solve(base.X, base.Z, base.y, W2_hansen)
+        assert base.XZ is not None and base.Zy is not None
+        _, beta2_hansen = gmm_solve_cross(base.XZ, base.Zy, W2_hansen)
+        e2_hansen = base.y - base.X @ beta2_hansen
         hansen_stat = spec_tests.j_statistic(e2_hansen, base.Z, W2_hansen)
         hansen = (hansen_stat, spec_tests.chi2_p(hansen_stat, base.n_instruments - base.k_vars))
     return replace(
@@ -299,6 +340,7 @@ def _one_step_robust_fit(spec: Xtabond2Spec, base: GMMFit, full_diagnostics: boo
         V2_robust=V1_rob,
         hansen_1step_robust=hansen,
         S_dropped=dropped,
+        S=S1_robust,
         beta=base.beta1,
         se=_se(V1_rob),
         V_unscaled=V1_rob_unscaled,
