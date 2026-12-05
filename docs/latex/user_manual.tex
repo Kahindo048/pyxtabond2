@@ -98,6 +98,9 @@ specification to Python, who want a direct option-by-option mapping
         \texttt{collapse}, \texttt{eq()}) via \texttt{GMMStyle}/\texttt{IVStyle}.
   \item Publication-ready export to \LaTeX{} and Microsoft Word, including
         multi-model comparison tables.
+  \item Choice of the lag orders, and of the number of instrumenting lags, by
+        the moment and model selection criteria of \citet{AndrewsLu2001}
+        (\texttt{select\_lags}, Section~\ref{sec:lagselection}).
 \end{itemize}
 
 \subsection{Package status}
@@ -587,6 +590,135 @@ is given). A direct Stata-to-Python port therefore needs
     \texttt{small=True}, as $\chi^2$ otherwise.
 \end{description}
 
+\section{Choosing the lag orders: \texttt{select\_lags}}
+\label{sec:lagselection}
+
+How many lags of the dependent variable, and of each regressor, belong in the
+model? \texttt{select\_lags} estimates every combination of the orders to try
+and ranks them by the moment and model selection criteria (MMSC) of
+\citet{AndrewsLu2001}.
+
+\begin{lstlisting}[style=pystyle]
+from pyxtabond2 import select_lags
+
+sel = select_lags(df, "Country", "Year", "Growth",
+                  lags={"Growth": range(1, 4), "Capital": range(0, 3)},
+                  x_vars=["Labor"], gmm_vars=["Growth", "Capital"],
+                  iv_vars=["Labor"], model_type="system",
+                  twostep=True, robust=True, collapse=True)
+sel.summary()             # every candidate, and the choice of every rule
+sel.selected              # {'Growth': 1, 'Capital': 0}
+res = sel.best_model()    # the chosen model, re-estimated: PyXtabond2Results
+
+# the same, from a model already specified (its x_vars stay in every candidate)
+sel = PyXtabond2(df, ...).select_lags({"Growth": range(1, 4), "Capital": 2})
+\end{lstlisting}
+
+\subsection{Candidates}
+
+For the dependent variable an order $p$ adds its lags $1$ to $p$
+(\texttt{L(1/p).y}; $p=0$ adds none); for another variable an order $q$ adds
+its lags $0$ to $q$ (\texttt{L(0/q).x}). An order list may be any iterable of
+non-negative integers, or one integer $m$ meaning $0,\dots,m$. The candidates
+are every combination, the first variable of \texttt{lags} varying slowest.
+\texttt{x\_vars} are the regressors present in every candidate (controls, time
+dummies); they must not use a variable whose lags are selected. Every other
+argument has the meaning it has in \texttt{PyXtabond2}.
+
+\begin{itemize}[nosep]
+  \item \textbf{Same instruments.} The instruments given (\texttt{gmm\_vars},
+    \texttt{iv\_vars}, \texttt{gmm}, \texttt{iv}) are those of every candidate:
+    only the regressors change.
+  \item \textbf{Common sample} (\texttt{common\_sample=True}, the default).
+    Overidentification statistics are only comparable on the same
+    observations. A row enters the sample when the dependent variable and
+    every regressor of the largest candidate are observed there and, with
+    first differences, at the period before (with forward orthogonal
+    deviations: at some later period of the unit). Each candidate is estimated
+    on it as with Stata's \texttt{if}: \texttt{xtabond2 \dots\ if common}.
+    With \texttt{common\_sample=False} each candidate uses its own sample, and
+    a warning says the criteria are then not comparable.
+\end{itemize}
+
+\subsection{Criteria and rules}
+
+With $J$ the Hansen statistic (Sargan in the one-step non-robust model, with a
+warning: it is not robust to heteroskedasticity), $c$ instruments,
+$b$ parameters and $n$ groups:
+\[
+  \text{MMSC-BIC} = J - (c-b)\ln n, \qquad
+  \text{MMSC-HQIC} = J - 2.1\,(c-b)\ln\ln n, \qquad
+  \text{MMSC-AIC} = J - 2\,(c-b).
+\]
+The candidate with the smallest value is chosen; MMSC-BIC (the default
+\texttt{criterion}) is consistent. A sequential general-to-specific rule is
+reported as well: from the largest candidate, the deepest lag of each variable
+is tested with its coefficient's own test (robust when the model is); while
+one is not significant at \texttt{alpha}, the least significant one is
+removed.
+
+Each candidate is flagged when its AR(2) test rejects at \texttt{alpha}
+(serial correlation, often a missing lag), when its $J$ test rejects at
+\texttt{alpha}, or when it has more instruments than groups. Flags are shown
+in the table; \texttt{require=("ar2", "hansen", "instruments")} (any subset)
+also excludes the flagged candidates from the criteria's choice. When no
+candidate is eligible, the choice is \texttt{None}.
+
+\subsection{Number of instrumenting lags}
+
+\texttt{instrument\_lags=[1, 2, None]} adds the depth of the GMM-style
+instruments to the choice: depth $m$ gives each GMM-style group starting at
+lag $a$ the range \texttt{lag(a, a+m-1)}, \texttt{None} every available lag.
+Each group keeps its own first lag (endogenous and predetermined variables
+keep their timing); only the number of instrumenting lags, the source of
+instrument proliferation, varies. The candidates are then every depth by every
+combination of orders, on the same sample. The criteria compare them all
+(Andrews and Lu's criteria select moments as well as parameters); the
+sequential rule, whose Wald tests do not rank instrument sets, uses the first
+depth listed. \texttt{selected\_gmm} gives the chosen groups, ready for
+\texttt{PyXtabond2(..., gmm=sel.selected\_gmm)}; \texttt{best\_model()} uses
+them.
+
+\warn{The criteria reward moments: with \texttt{instrument\_lags} they tend
+to prefer the deepest instrument sets, while a Hansen test weakened by many
+instruments rejects less and less \citep{Roodman2009b}. Read the instrument
+count in the table, and consider \texttt{require=("instruments",)}.}
+
+\subsection{\texttt{LagSelectionResult}}
+
+\begin{longtable}{@{}p{0.33\linewidth}p{0.64\linewidth}@{}}
+\toprule
+\textbf{Member} & \textbf{Description} \\
+\midrule
+\endhead
+\texttt{.summary()} & Prints the candidates table (orders, $N$, groups,
+  instruments, parameters, $J$ and its $p$-value, AR(1) and AR(2) $p$-values,
+  the three MMSC, flags, the rules choosing each candidate) and every rule's
+  choice. \\
+\texttt{.table} & The same table as a \texttt{pandas.DataFrame}. \\
+\texttt{.selected}, \texttt{.choices} & Orders chosen by \texttt{criterion};
+  by every rule (\texttt{bic}, \texttt{hqic}, \texttt{aic},
+  \texttt{sequential}). \\
+\texttt{.selected\_regressors} & The chosen candidate's \texttt{x\_vars}. \\
+\texttt{.selected\_gmm} & The chosen candidate's GMM-style groups. \\
+\texttt{.best\_model(criterion=None)} & Re-estimates the chosen candidate
+  with every diagnostic, on \emph{its full sample}, not the common one: its
+  estimates can differ from those of the selection, as
+  \texttt{xtabond2} run again without \texttt{if} would. \\
+\texttt{.to\_latex(filepath=None)} & Booktabs table of the candidates. \\
+\texttt{.plot(ax=None)} & The three criteria by candidate, each minimum
+  marked; needs \texttt{matplotlib} (\texttt{pip install
+  "pyxtabond2[plot]"}). \\
+\texttt{.fit} & Every number of every candidate (advanced use). \\
+\bottomrule
+\end{longtable}
+
+\note{Every candidate's coefficients, standard errors, $N$, groups,
+instruments, $J$, its $p$-value, the three MMSC (recomputed in Mata) and the
+AR(1), AR(2) tests agree to four decimals with \texttt{xtabond2 \dots\ if
+common} on seven selection designs, 61 candidates
+(\texttt{validation/selection\_cases.py}).}
+
 \section{Exporting results}
 \label{sec:export}
 
@@ -673,10 +805,13 @@ real four-model instance of exactly this table.
 \section{Worked examples}
 \label{sec:examples}
 
-The package ships a runnable script in \texttt{examples/}:
-\texttt{examples.py} (four specifications, on \texttt{df\_panel.csv}). It is
-a plain \texttt{python examples/examples.py} run and ends by exporting a
-\texttt{GMMStargazer} comparison table to \LaTeX{} and Word.
+The package ships runnable scripts in \texttt{examples/}:
+\texttt{examples.py} (four specifications, on \texttt{df\_panel.csv}), a
+plain \texttt{python examples/examples.py} run that ends by exporting a
+\texttt{GMMStargazer} comparison table to \LaTeX{} and Word, and
+\texttt{02\_lag\_selection.py}, the choice of the lag orders and of the
+instrumenting lags of a System GMM model with \texttt{select\_lags}
+(Section~\ref{sec:lagselection}).
 
 \subsection{Standard GMM: \texttt{examples.py}}
 
