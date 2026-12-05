@@ -52,6 +52,29 @@ LONG = 60.0  # seconds: no further repetition after a longer one
 TIME_LIMIT = 900.0  # seconds: projected single-fit time above which Python is not run
 MEMORY_LIMIT = 12e9  # bytes: projected peak memory above which Python is not run (16 GB machine)
 PAIRED = ("N1000_T10_nc_2r", "N5000_T10_c_2r", "N10000_T10_c_2r")  # D.3.3 subset
+# F.5.2: the D.3.3 subset, the smallest N and the slowest Stata configurations.
+PAIRED_F = (
+    "N200_T10_c_2r",
+    *PAIRED,
+    "N5000_T20_nc_2r",
+    "N10000_T20_nc_2r",
+    "N10000_T20_c_2r",
+)
+
+
+def python_json(stage: str | None = None) -> Path:
+    """Python timings of the starting point (``stage`` None) or of a later stage (``"F"``)."""
+    return PYTHON_JSON if stage is None else OUT_DIR / f"bench_python_{stage}.json"
+
+
+def paired_csv(stage: str | None = None) -> Path:
+    """Paired timings of the starting point or of a later stage."""
+    return PAIRED_CSV if stage is None else OUT_DIR / f"bench_paired_{stage}.csv"
+
+
+def pair_do_name(key: str, stage: str | None = None) -> str:
+    """Do-file of one paired Stata fit."""
+    return f"bench_pair_{key}.do" if stage is None else f"bench_pair_{stage}_{key}.do"
 
 
 @dataclass(frozen=True)
@@ -154,14 +177,14 @@ def render_do() -> str:
     return "\n".join(out) + "\n"
 
 
-def render_pair_do(key: str) -> str:
-    """Do-file that times one fit of ``key`` and appends it to ``out/bench_paired.csv``."""
+def render_pair_do(key: str, stage: str | None = None) -> str:
+    """Do-file that times one fit of ``key`` and appends it to :func:`paired_csv`."""
     b = BY_KEY[key]
     out = _header()
     out += [
         f'use "../data/{b.data}.dta", clear',
         "xtset id t",
-        'file open pyxfh using "../out/bench_paired.csv", write append text',
+        f'file open pyxfh using "../out/{paired_csv(stage).name}", write append text',
         *_timed(b, "pyxfh", "stata"),
         "file close pyxfh",
         "exit, clear",
@@ -173,7 +196,8 @@ def write_do() -> list[Path]:
     """Write the timing datasets and ``stata/bench_cases.do`` plus the paired do-files."""
     data.write_all(tuple(sorted({b.data for b in GRID})))
     files = {"bench_cases.do": render_do()}
-    files.update({f"bench_pair_{k}.do": render_pair_do(k) for k in PAIRED})
+    files.update({pair_do_name(k): render_pair_do(k) for k in PAIRED})
+    files.update({pair_do_name(k, "F"): render_pair_do(k, "F") for k in PAIRED_F})
     paths = []
     for name, text in files.items():
         path = STATA_DIR / name
@@ -268,10 +292,13 @@ def _subprocess(key: str, timeout: float) -> dict[str, Any]:
     return {"status": "ok", **json.loads(out.stdout.strip().splitlines()[-1])}
 
 
-def python_times(keys: tuple[str, ...] | None = None) -> dict[str, dict[str, Any]]:
+def python_times(
+    keys: tuple[str, ...] | None = None, stage: str | None = None
+) -> dict[str, dict[str, Any]]:
     """Time the grid configuration by configuration, projecting what would not fit."""
+    out_json = python_json(stage)
     results: dict[str, dict[str, Any]] = (
-        json.loads(PYTHON_JSON.read_text(encoding="utf-8")) if PYTHON_JSON.exists() else {}
+        json.loads(out_json.read_text(encoding="utf-8")) if out_json.exists() else {}
     )
     last: dict[tuple[int, bool, bool], BenchCase] = {}
     for b in GRID:  # N grows along the grid, so the previous N of a family is known
@@ -301,15 +328,15 @@ def python_times(keys: tuple[str, ...] | None = None) -> dict[str, dict[str, Any
         if keys is None or b.key in keys:
             if results.get(b.key, {}).get("status") != "ok":
                 results[b.key] = _subprocess(b.key, timeout=3 * TIME_LIMIT)
-                PYTHON_JSON.parent.mkdir(exist_ok=True)
-                PYTHON_JSON.write_text(json.dumps(results, indent=1), encoding="utf-8")
+                out_json.parent.mkdir(exist_ok=True)
+                out_json.write_text(json.dumps(results, indent=1), encoding="utf-8")
             r = results[b.key]
             if r["status"] == "ok":
                 print(f"{b.key}: {min(r['seconds']):.3f} s, {r['peak_memory'] / 1e9:.2f} GB")
             else:
                 print(f"{b.key}: {r['status']}")
         last[b.family] = b
-    PYTHON_JSON.write_text(json.dumps(results, indent=1), encoding="utf-8")
+    out_json.write_text(json.dumps(results, indent=1), encoding="utf-8")
     return results
 
 
@@ -391,14 +418,55 @@ def _findings(rows: dict[str, Any]) -> list[str]:
     return out
 
 
+def _findings_stage(rows: dict[str, Any], paired: dict[str, Any] | None) -> list[str]:
+    """Targets of F.5.2 on the grid: at least 1x everywhere, 5x from N = 2 000."""
+    timed = {k: r for k, r in rows.items() if "speedup" in r}
+    if not timed:
+        return []
+    worst = min(timed, key=lambda k: timed[k]["speedup"])
+    best = max(timed, key=lambda k: timed[k]["speedup"])
+    big = {k: r for k, r in timed.items() if r["n"] >= 2000}
+    below_1 = sorted(k for k, r in timed.items() if r["speedup"] < 1)
+    below_5 = sorted(k for k, r in big.items() if r["speedup"] < 5)
+    mem = max(rows.values(), key=lambda r: r.get("python_peak_memory", 0.0))
+    out = [
+        "## Constats",
+        "",
+        f"- Gain le plus faible {timed[worst]['speedup']:.2f} (`{worst}`), le plus élevé "
+        f"{timed[best]['speedup']:.1f} (`{best}`), sur {len(timed)} configurations.",
+        "- Cible ≥ 1× partout : "
+        + ("atteinte." if not below_1 else "manquée pour " + ", ".join(f"`{k}`" for k in below_1))
+        + (" (grille, passes à des charges différentes)" if below_1 else ""),
+        "- Cible ≥ 5× dès N ≥ 2 000 : "
+        + ("atteinte." if not below_5 else "manquée pour " + ", ".join(f"`{k}`" for k in below_5)),
+        f"- Pic mémoire Python : {mem['python_peak_memory'] / 1e9:.1f} Go (N = {mem['n']}, "
+        f"T = {mem['t']}, {'collapse' if mem['collapse'] else 'sans collapse'}).",
+    ]
+    if paired:
+        gains = [r["speedup"] for r in paired.values() if "speedup" in r]
+        if gains:
+            out.append(
+                f"- Mesure appariée (même charge) : gain de {min(gains):.2f} à {max(gains):.1f}."
+            )
+    return [*out, ""]
+
+
 def render_markdown(result: dict[str, Any]) -> str:
-    meta, rows = result["meta"], result["rows"]
+    meta, rows, stage = result["meta"], result["rows"], result.get("stage")
+    if stage is None:
+        title = "# Point de départ : `xtabond2` contre pyxtabond2 0.0.4 (plan D.3.2)"
+        code = "code de la branche `refonte` identique à 0.0.4 pour les nombres."
+    else:
+        title = f"# Après le bloc {stage} : `xtabond2` contre pyxtabond2 (plan {stage}.5.2)"
+        code = (
+            f"code de la branche `refonte` à la fin du bloc {stage}. Temps Stata de la grille : "
+            "ceux du point de départ (même poste, même Stata)."
+        )
     lines = [
-        "# Point de départ : `xtabond2` contre pyxtabond2 0.0.4 (plan D.3.2)",
+        title,
         "",
         f"Mesuré le {meta['date']} sur {meta['machine']}. Stata : {meta['stata']}, "
-        f"`{meta['xtabond2']}`. Python {meta['python']}, NumPy {meta['numpy']}, "
-        f"code de la branche `refonte` identique à 0.0.4 pour les nombres.",
+        f"`{meta['xtabond2']}`. Python {meta['python']}, NumPy {meta['numpy']}, {code}",
         "",
         "Modèle (GMM système, panel simulé `validation/data.py`) : "
         "`xtabond2 y L.y x w, gmm(y x, lag(2 .)) iv(w) [collapse] [twostep robust]`. "
@@ -449,10 +517,10 @@ def render_markdown(result: dict[str, Any]) -> str:
             "à N, temps à N²).",
             "",
         ]
-    lines += _findings(rows)
+    lines += _findings(rows) if stage is None else _findings_stage(rows, result.get("paired"))
     if result.get("paired"):
         lines += [
-            "## Mesure appariée (plan D.3.3)",
+            "## Mesure appariée (plan D.3.3)" if stage is None else "## Mesure appariée",
             "",
             "Un ajustement Stata puis un ajustement Python, en alternance, pour que les deux "
             "voient la même charge de la machine (`tools/paired_bench.ps1`). Médianes.",
@@ -488,29 +556,40 @@ def _meta() -> dict[str, str]:
     }
 
 
-def report() -> dict[str, Any]:
-    """Write ``docs/performance/point_de_depart.json`` and ``.md``."""
-    result = {"meta": _meta(), "rows": summarise(stata_times(), python_times_saved())}
-    if PAIRED_CSV.exists():
-        result["paired"] = paired_summary()
+def report(stage: str | None = None) -> dict[str, Any]:
+    """Write ``docs/performance/point_de_depart.{json,md}``, or ``apres_{stage}`` for a stage.
+
+    Stata's grid times are those of D.3.1 in both; the paired runs are the stage's own.
+    """
+    result: dict[str, Any] = {
+        "meta": _meta(),
+        "stage": stage,
+        "rows": summarise(stata_times(), python_times_saved(stage)),
+    }
+    if paired_csv(stage).exists():
+        result["paired"] = paired_summary(stage)
+    name = "point_de_depart" if stage is None else f"apres_{stage}"
     DOCS.mkdir(parents=True, exist_ok=True)
-    (DOCS / "point_de_depart.json").write_text(
-        json.dumps(result, indent=1), encoding="utf-8", newline="\n"
-    )
-    (DOCS / "point_de_depart.md").write_text(
-        render_markdown(result), encoding="utf-8", newline="\n"
-    )
+    (DOCS / f"{name}.json").write_text(json.dumps(result, indent=1), encoding="utf-8", newline="\n")
+    (DOCS / f"{name}.md").write_text(render_markdown(result), encoding="utf-8", newline="\n")
     return result
 
 
-def python_times_saved() -> dict[str, dict[str, Any]]:
-    """Python results of every saved pass (``out/bench_python*.json``), repetitions pooled.
+def python_times_saved(stage: str | None = None) -> dict[str, dict[str, Any]]:
+    """Python results of every saved pass, repetitions pooled.
 
-    Several passes may exist when the grid was timed again (the machine load differs from one
-    pass to the next); the peak memory kept is the largest measured.
+    The starting point pools ``out/bench_python.json`` and ``out/bench_python_pass*.json``
+    (the grid was timed again, the machine load differs from one pass to the next); a stage
+    has its own file only. The peak memory kept is the largest measured.
     """
+    if stage is None:
+        paths = [PYTHON_JSON, *sorted(OUT_DIR.glob("bench_python_pass*.json"))]
+    else:
+        paths = [python_json(stage)]
     pooled: dict[str, dict[str, Any]] = {}
-    for path in sorted(OUT_DIR.glob("bench_python*.json")):
+    for path in paths:
+        if not path.exists():
+            continue
         for key, r in json.loads(path.read_text(encoding="utf-8")).items():
             if r["status"] != "ok":
                 pooled.setdefault(key, r)
@@ -526,18 +605,18 @@ def python_times_saved() -> dict[str, dict[str, Any]]:
 
 
 # -------------------------------------------------------------------------- paired
-def pair_python(key: str) -> None:
-    """Append one Python fit of ``key`` to ``out/bench_paired.csv`` (D.3.3)."""
+def pair_python(key: str, stage: str | None = None) -> None:
+    """Append one Python fit of ``key`` to :func:`paired_csv` (D.3.3, F.5.2)."""
     r = _subprocess(key, timeout=3 * TIME_LIMIT)
     sec = f"{r['seconds'][0]:.6f}" if r["status"] == "ok" else "."
-    with PAIRED_CSV.open("a", encoding="ascii") as fh:
+    with paired_csv(stage).open("a", encoding="ascii") as fh:
         fh.write(f"{key},python,{sec}\n")
 
 
-def paired_summary() -> dict[str, Any]:
+def paired_summary(stage: str | None = None) -> dict[str, Any]:
     """Median Stata and Python seconds of the paired runs, and their ratio."""
     times: dict[str, dict[str, list[float]]] = {}
-    with PAIRED_CSV.open(encoding="ascii") as fh:
+    with paired_csv(stage).open(encoding="ascii") as fh:
         for row in csv.DictReader(fh):
             if row["seconds"].strip() not in ("", "."):
                 times.setdefault(row["key"], {}).setdefault(row["rep"].strip(), []).append(
@@ -552,20 +631,29 @@ def paired_summary() -> dict[str, Any]:
     return out
 
 
+def _stage(args: list[str]) -> tuple[list[str], str | None]:
+    """``args`` without ``--stage NAME``, and NAME (None when absent)."""
+    if "--stage" not in args:
+        return args, None
+    i = args.index("--stage")
+    return args[:i] + args[i + 2 :], args[i + 1]
+
+
 if __name__ == "__main__":
     cmd, *args = sys.argv[1:] or ["do"]
+    args, stage = _stage(args)
     if cmd == "do":
         for path in write_do():
             print("wrote", path.relative_to(ROOT.parent))
     elif cmd == "one":
         print(json.dumps(time_one(args[0])))
     elif cmd == "python":
-        python_times(tuple(args) or None)
+        python_times(tuple(args) or None, stage)
     elif cmd == "report":
-        print(render_markdown(report()))
+        print(render_markdown(report(stage)))
     elif cmd == "pair-python":
-        pair_python(args[0])
+        pair_python(args[0], stage)
     elif cmd == "paired":
-        print(json.dumps(paired_summary(), indent=1))
+        print(json.dumps(paired_summary(stage), indent=1))
     else:
         raise SystemExit(__doc__)
