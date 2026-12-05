@@ -14,9 +14,9 @@ import numpy as np
 
 from .._containers import GMMFit
 from .._errors import IdentificationError
-from ..core.gmm import accumulate_S, gmm_solve, one_step_weight, windmeijer
+from ..core.gmm import accumulate_S, gmm_solve, one_step_moments, windmeijer
 from ..core.hmatrix import _build_H
-from ..core.linalg import moment_weight_dropped
+from ..core.linalg import _inv_or_pinv, moment_weight_dropped
 from ..core.partition import Partition
 from ..instruments.stack import GMMSystem
 from . import tests as spec_tests
@@ -31,6 +31,7 @@ __all__ = [
     "drop_zero_columns",
     "fit",
     "gmm_solve",
+    "initial_moments",
     "initial_weight",
     "partition_of",
     "two_step",
@@ -80,6 +81,25 @@ def partition_of(labels: np.ndarray | None, n_rows: int) -> Partition:
     return Partition.from_labels(labels)
 
 
+def initial_moments(
+    Z: np.ndarray,
+    units: Partition,
+    *,
+    system: bool,
+    h: int,
+    T_span: int | None,
+    orthogonal: bool,
+    t_index: np.ndarray | None,
+) -> np.ndarray:
+    """Sum over units of Z_i' H_i Z_i for ``h()``, the matrix the one-step weight inverts."""
+    # Stata: xtabond2.mata:382-412
+    H_full = None
+    if system:
+        assert T_span is not None, "a system needs T_span"
+        H_full = _build_H(h, T_span, orthogonal)
+    return one_step_moments(Z, units, H_full, t_index)
+
+
 def initial_weight(
     Z: np.ndarray,
     units: Partition,
@@ -92,11 +112,10 @@ def initial_weight(
 ) -> np.ndarray:
     """One-step weight A1 from ``h()``: (sum over units of Z_i' H_i Z_i)^-1."""
     # Stata: xtabond2.mata:382-412
-    H_full = None
-    if system:
-        assert T_span is not None, "a system needs T_span"
-        H_full = _build_H(h, T_span, orthogonal)
-    return one_step_weight(Z, units, H_full, t_index)
+    A = initial_moments(
+        Z, units, system=system, h=h, T_span=T_span, orthogonal=orthogonal, t_index=t_index
+    )
+    return _inv_or_pinv(A)
 
 
 @dataclass(frozen=True)

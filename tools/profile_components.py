@@ -49,7 +49,7 @@ COMPONENTS: dict[str, tuple[str, ...]] = {
         "pyxtabond2.estimation.fit:_drop_zero_columns",
         "pyxtabond2.estimation.fit:check_identification",
     ),
-    "W1 (Z'HZ)": ("pyxtabond2.core.gmm:one_step_weight",),
+    "W1 (Z'HZ)": ("pyxtabond2.core.gmm:one_step_moments",),
     "solve": ("pyxtabond2.core.gmm:gmm_solve",),
     "S (Z'ee'Z)": ("pyxtabond2.core.gmm:accumulate_S",),
     "inverse of S": ("pyxtabond2.core.linalg:moment_weight_dropped",),

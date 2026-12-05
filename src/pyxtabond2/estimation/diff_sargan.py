@@ -3,20 +3,23 @@
 The model is refitted without one subset at a time (the system-GMM "instruments for levels",
 each ``gmm()`` and ``iv()`` option, over Mata's column windows: see
 ``instruments.builder.ZColumns``) and its overidentification statistic is compared with that of
-the full instrument set.
+the full instrument set. Every matrix of a restricted model is a submatrix of the full model's
+(S, Z'HZ, X'Z, Z'y): they are formed once, and each test only inverts and solves on its
+columns (F.2.4).
 """
 
 from __future__ import annotations
 
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 
 import numpy as np
 
 from .._containers import GMMFit
-from ..core.gmm import accumulate_S, gmm_solve
-from ..core.linalg import invsym_dropped, moment_weight
-from .fit import initial_weight
+from ..core.gmm import accumulate_S, gmm_solve_cross
+from ..core.linalg import _inv_or_pinv, invsym_dropped, moment_weight
+from .fit import initial_moments
 from .tests import chi2_p, j_statistic, sargan_sigma2
 
 __all__ = ["diff_in_hansen", "full_statistic"]
@@ -47,18 +50,53 @@ def full_statistic(fit: GMMFit, *, twostep: bool, robust: bool, h: int, orthogon
     return j_statistic(fit.e1, fit.Z, fit.W1) / _sargan_sigma2(fit, h, orthogonal)
 
 
-def _unidentified(X: np.ndarray, Z: np.ndarray, W: np.ndarray) -> int:
-    """Count the parameters invsym leaves unidentified with instruments Z and weight W."""
-    XZ = X.T @ Z
+def _unidentified(XZ: np.ndarray, W: np.ndarray) -> int:
+    """Count the parameters invsym leaves unidentified with cross products X'Z and weight W."""
     return invsym_dropped(XZ @ W @ XZ.T)[1]
+
+
+@dataclass
+class _FullModel:
+    """Matrices of the full instrument set, of which each restricted model takes a submatrix.
+
+    ``S``: the robust moment covariance from the one-step residuals (two-step or robust);
+    ``A1``: sum of Z_i'H_iZ_i (non-robust one-step). ``unidentified``: parameters invsym leaves
+    unidentified in the full model (computed on first use).
+    """
+
+    XZ: np.ndarray
+    Zy: np.ndarray
+    S: np.ndarray | None
+    A1: np.ndarray | None
+    unidentified: int | None = None
+
+
+def _full_model(
+    fit: GMMFit, *, twostep: bool, robust: bool, h: int, orthogonal: bool
+) -> _FullModel:
+    S = A1 = None
+    if twostep or robust:
+        S = accumulate_S(fit.Z, fit.e1, fit.clusters)
+        if fit.S_scale != 1.0:
+            S = S * fit.S_scale
+    else:
+        A1 = initial_moments(
+            fit.Z,
+            fit.units,
+            system=fit.is_level is not None,
+            h=h,
+            T_span=fit.T_span,
+            orthogonal=orthogonal,
+            t_index=fit.t_index,
+        )
+    return _FullModel(fit.X.T @ fit.Z, fit.Z.T @ fit.y, S, A1)
 
 
 def _restricted_statistic(
     fit: GMMFit,
+    full: _FullModel,
     keep: np.ndarray,
     *,
-    twostep: bool,
-    robust: bool,
     h: int,
     orthogonal: bool,
     check_identified: bool = False,
@@ -69,40 +107,36 @@ def _restricted_statistic(
     full model identifies (Mata: ``diag0cnt(_V) == diag0cnt(*pV)``, xtabond2.mata:600).
     """
     # Stata: xtabond2.mata:1050-1090 (Diff-in-Sargan: refit on the remaining instruments)
-    # C order, as the 0.0.4 refit got it (row-filtered copy): BLAS sums depend on layout.
-    Z_rest = np.ascontiguousarray(fit.Z[:, keep])
-    if twostep or robust:
-        S_rest = accumulate_S(Z_rest, fit.e1, fit.clusters)
-        if fit.S_scale != 1.0:
-            S_rest = S_rest * fit.S_scale
+    cols = np.flatnonzero(keep)
+    block = np.ix_(cols, cols)
+    if full.S is not None:
         try:
-            W2_rest = moment_weight(S_rest)
+            W_rest = moment_weight(full.S[block])
         except np.linalg.LinAlgError:
             return None
-        if check_identified and _identification_lost(fit, Z_rest, W2_rest):
-            return None
-        _, _, e2_rest = gmm_solve(fit.X, Z_rest, fit.y, W2_rest)
-        return j_statistic(e2_rest, Z_rest, W2_rest)
-    W1_rest = initial_weight(
-        Z_rest,
-        fit.units,
-        system=fit.is_level is not None,
-        h=h,
-        T_span=fit.T_span,
-        orthogonal=orthogonal,
-        t_index=fit.t_index,
-    )
-    if check_identified and _identification_lost(fit, Z_rest, W1_rest):
+    else:
+        assert full.A1 is not None
+        W_rest = _inv_or_pinv(full.A1[block])
+    XZ_rest = full.XZ[:, cols]
+    if check_identified and _identification_lost(fit, full, XZ_rest, W_rest):
         return None
-    _, _, e1_rest = gmm_solve(fit.X, Z_rest, fit.y, W1_rest)
+    _, beta = gmm_solve_cross(XZ_rest, full.Zy[cols], W_rest)
+    Ze = (fit.Z.T @ (fit.y - fit.X @ beta))[cols]
+    stat = (Ze.T @ W_rest @ Ze)[0, 0]
+    if full.S is not None:
+        return stat
     # Stata: xtabond2.mata:417,427-428 (S = S * sig2, sigma^2 before the small factor)
-    return j_statistic(e1_rest, Z_rest, W1_rest) / _sargan_sigma2(fit, h, orthogonal)
+    return stat / _sargan_sigma2(fit, h, orthogonal)
 
 
-def _identification_lost(fit: GMMFit, Z_rest: np.ndarray, W_rest: np.ndarray) -> bool:
+def _identification_lost(
+    fit: GMMFit, full: _FullModel, XZ_rest: np.ndarray, W_rest: np.ndarray
+) -> bool:
     """Tell whether the restricted model leaves more parameters unidentified than the full one."""
-    W_full = fit.W2 if fit.W2 is not None else fit.W1
-    return _unidentified(fit.X, Z_rest, W_rest) != _unidentified(fit.X, fit.Z, W_full)
+    if full.unidentified is None:
+        W_full = fit.W2 if fit.W2 is not None else fit.W1
+        full.unidentified = _unidentified(full.XZ, W_full)
+    return _unidentified(XZ_rest, W_rest) != full.unidentified
 
 
 def diff_in_hansen(  # noqa: PLR0913
@@ -128,6 +162,7 @@ def diff_in_hansen(  # noqa: PLR0913
     """  # noqa: D205
     results: list[dict[str, Any]] = []
     by_option = fit.z_tests is not None and test_names is not None
+    full = _full_model(fit, twostep=twostep, robust=robust, h=h, orthogonal=orthogonal)
 
     def test(exclude: np.ndarray, name: str) -> None:
         if not np.any(exclude):
@@ -139,9 +174,8 @@ def diff_in_hansen(  # noqa: PLR0913
         df_rest = n_rest - fit.k_vars
         stat_rest = _restricted_statistic(
             fit,
+            full,
             keep,
-            twostep=twostep,
-            robust=robust,
             h=h,
             orthogonal=orthogonal,
             check_identified=by_option,

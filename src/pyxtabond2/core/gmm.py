@@ -55,6 +55,26 @@ def accumulate_S(Z: np.ndarray, e: np.ndarray, groups: Partition) -> np.ndarray:
     return _symmetric(M.T @ M)
 
 
+def one_step_moments(
+    Z: np.ndarray,
+    units: Partition,
+    H_full: np.ndarray | None,
+    t_index: np.ndarray | None,
+) -> np.ndarray:
+    """Sum over units of Z_i' H_i Z_i, the matrix that :func:`one_step_weight` inverts."""
+    # Stata: xtabond2.mata:382-412
+    if H_full is None or t_index is None:
+        return _symmetric(Z.T @ Z)
+    HZ = block_h_product(
+        np.ascontiguousarray(Z, dtype=np.float64),
+        units.offsets,
+        units.kernel_order,
+        np.ascontiguousarray(t_index, dtype=np.int64),
+        np.ascontiguousarray(H_full),
+    )
+    return _symmetric(Z.T @ HZ)
+
+
 def one_step_weight(
     Z: np.ndarray,
     units: Partition,
@@ -68,16 +88,16 @@ def one_step_weight(
     (identity when ``t_index`` is ``None``).
     """
     # Stata: xtabond2.mata:382-412
-    if H_full is None or t_index is None:
-        return _inv_or_pinv(_symmetric(Z.T @ Z))
-    HZ = block_h_product(
-        np.ascontiguousarray(Z, dtype=np.float64),
-        units.offsets,
-        units.kernel_order,
-        np.ascontiguousarray(t_index, dtype=np.int64),
-        np.ascontiguousarray(H_full),
-    )
-    return _inv_or_pinv(_symmetric(Z.T @ HZ))
+    return _inv_or_pinv(one_step_moments(Z, units, H_full, t_index))
+
+
+def gmm_solve_cross(XZ: np.ndarray, Zy: np.ndarray, W: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """GMM estimate from the cross products X'Z and Z'y: ``(V, beta)``."""
+    # Stata: xtabond2.mata:412-414,465-468
+    XZ_W_ZX = XZ @ W @ XZ.T
+    V = np.linalg.pinv((XZ_W_ZX + XZ_W_ZX.T) / 2.0)
+    beta = V @ XZ @ W @ Zy
+    return V, beta
 
 
 def gmm_solve(
@@ -85,13 +105,8 @@ def gmm_solve(
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     """GMM estimate for weight ``W``: ``(V, beta, e)`` with V = (X'Z W Z'X)^+ (symmetrised)."""
     # Stata: xtabond2.mata:412-414,465-468
-    XZ = X.T @ Z
-    Zy = Z.T @ y
-    XZ_W_ZX = XZ @ W @ XZ.T
-    V = np.linalg.pinv((XZ_W_ZX + XZ_W_ZX.T) / 2.0)
-    beta = V @ XZ @ W @ Zy
-    e = y - X @ beta
-    return V, beta, e
+    V, beta = gmm_solve_cross(X.T @ Z, Z.T @ y, W)
+    return V, beta, y - X @ beta
 
 
 def windmeijer(
@@ -120,7 +135,7 @@ def windmeijer(
 
     # D_sum = sum over clusters of (Z_g'e1_g . a) Z_g'X_g + (Z_g'e1_g) (a' Z_g'X_g), a = A2 Z'e2:
     # the first term weights each row by its cluster's scalar, the second sums (Z_g a)' X_g.
-    A2Ze = W2 @ Z.T @ e2
+    A2Ze = W2 @ (Z.T @ e2)  # not (W2 @ Z.T) @ e2, a k x n product
     a = A2Ze.reshape(-1)
     M1 = group_moments(Z, e1, clusters)
     s_row = (M1 @ a)[clusters.group_of_rows()]
