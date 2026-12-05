@@ -65,6 +65,9 @@ class GMMEngine:
         (``is_level`` must contain at least one True).
     """
 
+    #: Reported variance before the ``small`` factor, which the AR tests read (set by the fit).
+    _V_unscaled: np.ndarray | None = None
+
     def __init__(  # noqa: C901, PLR0912, PLR0913, PLR0915
         self,
         y: np.ndarray,
@@ -201,6 +204,7 @@ class GMMEngine:
             value = getattr(fit, name)
             if value is not None:
                 setattr(engine, name, value)
+        engine._V_unscaled = fit.V_unscaled
         return engine
 
     def _as_fit(self) -> GMMFit:
@@ -233,6 +237,7 @@ class GMMEngine:
             V2_robust=state.get("V2_robust"),
             sig2_v_1step=state.get("sig2_v_1step"),
             hansen_1step_robust=state.get("hansen_1step_robust"),
+            V_unscaled=state.get("_V_unscaled"),
         )
 
     def _cluster_qc_factor(self) -> float:
@@ -282,6 +287,7 @@ class GMMEngine:
         self.beta2 = step.beta2
         self.e2 = step.e2
         self.V2_robust = step.V2_robust
+        self._V_unscaled = step.V2_robust  # what the AR tests read (before small)
 
         if getattr(self, "small", False):
             N_obs_eff = effective_obs(getattr(self, "is_level", None), self.n_obs)

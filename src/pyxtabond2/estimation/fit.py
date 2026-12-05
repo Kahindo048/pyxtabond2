@@ -194,20 +194,23 @@ def _two_step_fit(spec: Xtabond2Spec, base: GMMFit) -> GMMFit:
     step = two_step(base.X, base.Z, base.y, base.W1, base.V1, base.e1, base.clusters)
     base = replace(base, W2=step.W2, V2=step.V2, beta2=step.beta2, e2=step.e2)
     if not spec.robust:
-        return replace(base, beta=step.beta2, se=_se(step.V2))
+        return replace(base, beta=step.beta2, se=_se(step.V2), V_unscaled=step.V2)
     V2_robust = step.V2_robust
     if spec.small:
         N_obs_eff = effective_obs(base.is_level, base.n_obs)
         qc1 = (N_obs_eff - 1.0) / (N_obs_eff - base.k_vars)
         qc2 = cluster_qc_factor(base.N_clusters, base.cluster_ids, base.group_ids)
         V2_robust = V2_robust * (qc1 * qc2)
-    return replace(base, V2_robust=V2_robust, beta=step.beta2, se=_se(V2_robust))
+    return replace(
+        base, V2_robust=V2_robust, beta=step.beta2, se=_se(V2_robust), V_unscaled=step.V2_robust
+    )
 
 
 def _one_step_robust_fit(spec: Xtabond2Spec, base: GMMFit, full_diagnostics: bool) -> GMMFit:
     """One-step robust sandwich; the Hansen test comes from a silent second step."""
     S1_robust = accumulate_S(base.Z, base.e1, base.clusters)
     V1_rob = onestep_robust_variance(base.X, base.Z, base.W1, base.V1, S1_robust)
+    V1_rob_unscaled = V1_rob
     if spec.small:
         # xtabond2.mata:562-566: (NObs-1)/(NObs-k), as in two-step, times the cluster factor
         # (dropped when cluster() coarsens the panel).
@@ -216,7 +219,7 @@ def _one_step_robust_fit(spec: Xtabond2Spec, base: GMMFit, full_diagnostics: boo
         qc = ((N_obs - 1.0) / (N_obs - base.k_vars)) * cluster_qc_factor(
             base.N_clusters, base.cluster_ids, base.group_ids
         )
-        V1_rob *= qc
+        V1_rob = V1_rob * qc
     hansen = None
     if full_diagnostics:
         # Roodman's trick (xtabond2.ado): a second step run only for the Hansen test.
@@ -225,7 +228,12 @@ def _one_step_robust_fit(spec: Xtabond2Spec, base: GMMFit, full_diagnostics: boo
         hansen_stat = spec_tests.j_statistic(e2_hansen, base.Z, W2_hansen)
         hansen = (hansen_stat, spec_tests.chi2_p(hansen_stat, base.n_instruments - base.k_vars))
     return replace(
-        base, V2_robust=V1_rob, hansen_1step_robust=hansen, beta=base.beta1, se=_se(V1_rob)
+        base,
+        V2_robust=V1_rob,
+        hansen_1step_robust=hansen,
+        beta=base.beta1,
+        se=_se(V1_rob),
+        V_unscaled=V1_rob_unscaled,
     )
 
 
@@ -250,4 +258,8 @@ def _one_step_fit(spec: Xtabond2Spec, base: GMMFit) -> GMMFit:
     denom = (N_obs - base.k_vars) if spec.small else N_obs
     sig2_v = sum_sq / denom / divisor
     V1 = base.V1 * sig2_v
-    return replace(base, V1=V1, sig2_v_1step=sig2_v, beta=base.beta1, se=_se(V1))
+    # Stata: xtabond2.mata:419,563-565 (the AR tests read V1 * sig2 before the small factor)
+    V_unscaled = base.V1 * (sum_sq / N_obs / divisor) if spec.small else V1
+    return replace(
+        base, V1=V1, sig2_v_1step=sig2_v, beta=base.beta1, se=_se(V1), V_unscaled=V_unscaled
+    )

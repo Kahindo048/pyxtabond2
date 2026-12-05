@@ -6,8 +6,9 @@ These values are *not* a claim of correctness vs Stata (see the methodology
 notes and ``References/xtabond2.mata`` for that) — they only protect against
 accidental regressions while the engine is restructured/optimized. When a
 change is *intended* to alter numbers (e.g. a bugfix), update
-``fixtures/reference_values.json`` deliberately via
-``scripts/generate_reference_fixtures.py`` and explain the diff.
+``fixtures/reference_values.json`` deliberately, for the affected values only, and explain
+the diff (E.3.4, 5 December 2026: the AR tests of the four ``small`` specifications, which
+now read the variance before the small-sample factor, as Stata does).
 """
 
 from __future__ import annotations

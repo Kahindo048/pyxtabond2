@@ -24,8 +24,10 @@ class GMMFit:
     :class:`~pyxtabond2.core.partition.Partition` objects. The fields of a step that did not
     run are ``None``; ``V1`` is scaled by ``sig2_v_1step`` in the non-robust one-step model.
     ``V2_robust`` is the reported robust variance (one-step robust sandwich or two-step
-    Windmeijer, ``small`` applied), ``None`` for a non-robust model. ``beta`` and ``se`` are
-    the reported estimates (``None`` in a view built from a ``GMMEngine``).
+    Windmeijer, ``small`` applied), ``None`` for a non-robust model. ``V_unscaled`` is the
+    reported variance *before* the ``small`` factor (Mata's ``*pV``, which the AR tests read).
+    ``beta`` and ``se`` are the reported estimates (``None`` in a view built from a
+    ``GMMEngine``).
     """
 
     y: np.ndarray
@@ -56,6 +58,7 @@ class GMMFit:
     V2_robust: np.ndarray | None = None
     sig2_v_1step: float | None = None
     hansen_1step_robust: tuple[float, float] | None = None
+    V_unscaled: np.ndarray | None = None
 
     @property
     def n_obs(self) -> int:

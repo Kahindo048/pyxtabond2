@@ -17,7 +17,6 @@ from .._containers import Diagnostics, GMMFit
 from ..core.hmatrix import _build_H_diff, _xform_matrix
 from ..core.partition import Partition
 from ..data.transforms import scatter_to_grid
-from .variance import ar_variances, cluster_qc_factor, effective_obs
 
 
 def chi2_p(stat: float, df: int) -> float:
@@ -141,7 +140,7 @@ def diagnose(
     else:
         sargan_stat, sargan_p = np.nan, np.nan
 
-    inputs = _ar_inputs(fit, is_level, small=small, h=h, orthogonal=orthogonal, arlevels=arlevels)
+    inputs = _ar_inputs(fit, is_level, h=h, orthogonal=orthogonal, arlevels=arlevels)
     ar = {lag: ar_test(inputs, lag) for lag in range(1, artests + 1)}
     return Diagnostics(
         df=df_tests,
@@ -154,30 +153,27 @@ def diagnose(
 
 
 def _ar_inputs(
-    fit: GMMFit, is_level: np.ndarray, *, small: bool, h: int, orthogonal: bool, arlevels: bool
+    fit: GMMFit, is_level: np.ndarray, *, h: int, orthogonal: bool, arlevels: bool
 ) -> ARInputs:
-    """State of the fitted model that the AR(l) tests read."""
+    """State of the fitted model that the AR(l) tests read.
+
+    Mata's ``m2VZXA = -2 V X'Z A`` uses the non-robust variance and the weight of the final
+    step, and ``*pV`` the reported variance, both *before* the ``small`` factor
+    (``fit.V_unscaled``); in the non-robust one-step model ``V1 * sig2`` and ``A1 / sig2``
+    cancel out, and H is scaled by sigma^2 *after* it (``sig2_v_1step``).
+    """
+    # Stata: xtabond2.mata:549-565,1111-1112,1165
     two_step_done = fit.beta2 is not None
     has_robust = fit.V2_robust is not None
     nonrobust_onestep = not two_step_done and not has_robust
     sig2 = 1.0
     if nonrobust_onestep and fit.sig2_v_1step is not None:
         sig2 = fit.sig2_v_1step
-    V_final = fit.V2 if fit.V2 is not None else fit.V1
-    V, V_robust = ar_variances(
-        V_final,
-        fit.V2_robust if fit.V2_robust is not None else V_final,
-        small=small,
-        nonrobust_onestep=nonrobust_onestep,
-        two_step=two_step_done,
-        has_robust=has_robust,
-        orthogonal=orthogonal,
-        n_obs_eff=effective_obs(fit.is_level, fit.n_obs),
-        k_vars=fit.k_vars,
-        qc_cluster=(
-            cluster_qc_factor(fit.N_clusters, fit.cluster_ids, fit.group_ids) if small else 1.0
-        ),
-    )
+    V = fit.V2 if fit.V2 is not None else fit.V1
+    if fit.V_unscaled is not None:
+        V_robust = fit.V_unscaled
+    else:  # an engine driven by hand: no small factor was applied by the façade
+        V_robust = fit.V2_robust if fit.V2_robust is not None else V
     W_final = fit.W2 if fit.W2 is not None else fit.W1
     W = fit.W1 / sig2 if nonrobust_onestep else W_final
     assert fit.T_span is not None, "the AR tests need T_span"
@@ -207,8 +203,8 @@ def _ar_inputs(
 class ARInputs:
     """Everything the Arellano-Bond AR(l) statistic reads.
 
-    ``V`` and ``V_robust`` are the variances the statistic uses (after the 0.0.4 ``small``
-    adjustments, see ``public/engine.py``); ``W`` is the weight of the final step (W1/sig2 for
+    ``V`` (with ``W``) gives Mata's ``m2VZXA`` and ``V_robust`` is Mata's ``*pV``, the reported
+    variance before the ``small`` factor; ``W`` is the weight of the final step (W1/sig2 for
     the non-robust one-step model); ``sig2`` scales H in that model (1 otherwise).
     """
 

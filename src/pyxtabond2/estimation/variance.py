@@ -54,34 +54,3 @@ def onestep_robust_variance(
     XZ = X.T @ Z
     meat = XZ @ W1 @ S1 @ W1 @ XZ.T
     return V1 @ meat @ V1
-
-
-def ar_variances(
-    V: np.ndarray,
-    V_robust: np.ndarray,
-    *,
-    small: bool,
-    nonrobust_onestep: bool,
-    two_step: bool,
-    has_robust: bool,
-    orthogonal: bool,
-    n_obs_eff: int,
-    k_vars: int,
-    qc_cluster: float,
-) -> tuple[np.ndarray, np.ndarray]:
-    """Variances the AR(l) statistic uses, the ``small`` scaling of the final step undone."""
-    # Stata: xtabond2.mata:1098-1169 (_ARTests reads the variance before small)
-    V = V.copy()
-    V_robust = V_robust.copy()
-    if not small:
-        return V, V_robust
-    N_obs = n_obs_eff
-    if nonrobust_onestep:
-        qc = N_obs / (N_obs - k_vars)
-        return V / qc, V_robust / qc
-    V = V / qc_cluster
-    if orthogonal and not has_robust:
-        qc_1step = (N_obs / (N_obs - k_vars)) * qc_cluster
-        return V, V_robust * qc_1step
-    qc1 = (N_obs - 1.0) / (N_obs - k_vars) if two_step else (N_obs / (N_obs - k_vars))
-    return V, V_robust / (qc1 * qc_cluster)

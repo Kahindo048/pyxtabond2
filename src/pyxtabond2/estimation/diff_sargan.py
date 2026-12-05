@@ -15,32 +15,34 @@ import numpy as np
 from .._containers import GMMFit
 from ..core.gmm import accumulate_S, gmm_solve
 from .fit import initial_weight
-from .tests import chi2_p, j_statistic
+from .tests import chi2_p, j_statistic, sargan_sigma2
 
 __all__ = ["diff_in_hansen", "full_statistic"]
 
 _TOL = 1e-10
 
 
+def _sargan_sigma2(fit: GMMFit, h: int, orthogonal: bool) -> float:
+    """sigma^2 of the Sargan test, before the ``small`` factor (NaN when undefined)."""
+    is_level = fit.is_level if fit.is_level is not None else np.zeros(fit.n_obs, dtype=bool)
+    sig2 = sargan_sigma2(fit.e1, is_level, h, orthogonal)
+    return np.nan if sig2 is None else sig2
+
+
 def full_statistic(fit: GMMFit, *, twostep: bool, robust: bool, h: int, orthogonal: bool) -> float:
-    """Overidentification statistic of the full instrument set (Hansen, or Sargan)."""
-    # Stata: xtabond2.mata:415-426,525
+    """Overidentification statistic of the full instrument set.
+
+    Hansen when it exists (two-step, or one-step robust); otherwise the reported Sargan,
+    since Mata computes no Hansen in the non-robust one-step model (``hansen == .``).
+    """
+    # Stata: xtabond2.mata:415-426,525,603
     if twostep:
         assert fit.e2 is not None and fit.W2 is not None
         return (fit.e2.T @ fit.Z @ fit.W2 @ fit.Z.T @ fit.e2)[0, 0]
     if robust:
         assert fit.hansen_1step_robust is not None
         return fit.hansen_1step_robust[0]
-    assert fit.is_level is not None
-    if h == 1:
-        e1_err = fit.e1[fit.is_level]
-        n_err = np.sum(fit.is_level)
-    else:
-        e1_err = fit.e1[~fit.is_level]
-        n_err = np.sum(~fit.is_level)
-    divisor = 1.0 if (orthogonal or h == 1) else 2.0
-    sig2 = np.sum(e1_err**2) / n_err / divisor if n_err > 0 else 1.0
-    return (fit.e1.T @ fit.Z @ fit.W1 @ fit.Z.T @ fit.e1)[0, 0] / sig2
+    return j_statistic(fit.e1, fit.Z, fit.W1) / _sargan_sigma2(fit, h, orthogonal)
 
 
 def _restricted_statistic(
@@ -68,8 +70,8 @@ def _restricted_statistic(
         t_index=fit.t_index,
     )
     _, _, e1_rest = gmm_solve(fit.X, Z_rest, fit.y, W1_rest)
-    sig2_full = fit.sig2_v_1step if fit.sig2_v_1step is not None else 1.0
-    return j_statistic(e1_rest, Z_rest, W1_rest) / sig2_full
+    # Stata: xtabond2.mata:417,427-428 (S = S * sig2, sigma^2 before the small factor)
+    return j_statistic(e1_rest, Z_rest, W1_rest) / _sargan_sigma2(fit, h, orthogonal)
 
 
 def diff_in_hansen(  # noqa: PLR0913

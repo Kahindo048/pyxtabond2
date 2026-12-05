@@ -490,12 +490,12 @@
   "diag": {
    "ar": {
     "1": [
-     "-0x1.2ddd4877abb38p+3",
-     "0x1.2c5d5c0d15bc8p-68"
+     "-0x1.2de38e46be622p+3",
+     "0x1.2a2ddce87caf7p-68"
     ],
     "2": [
-     "0x1.8713f239e63cbp+0",
-     "0x1.0346d324392bdp-3"
+     "0x1.871f17f18c251p+0",
+     "0x1.0330ac9420b00p-3"
     ]
    },
    "df": 67,
@@ -971,8 +971,8 @@
     {
      "df_rest": 66,
      "diff_df": 1,
-     "diff_p": "0x1.1c00000000000p-43",
-     "diff_stat": "0x1.b747f459bdc6ap+5",
+     "diff_p": "0x1.56f91c3c68620p-6",
+     "diff_stat": "0x1.5544d930201b0p+2",
      "name": "iv(Ide)",
      "p_rest": "0x1.efafb3be38b28p-3",
      "stat_rest": "0x1.26a01b95fba25p+6"
@@ -1021,7 +1021,7 @@
    "y_lvl",
    "z_rank"
   ],
-  "fit_and_summary_text": "                         PyXtabond2 Estimation Results\n================================================================================\nDep. Variable:                   Growth   Wald chi2(6):                   232.04\nModel:             GMM (Difference gmm)   Prob (Stat):                0.0000e+00\nMethod:                        One-Step   Group Variable:                Country\nDate:                  <DATE>   Time variable:                    Year\nTime:                          <TIME>   GMM Variables:         Growth, Capital\nNo. Observations:                  1600   IV Variables:                      Ide\nNo. Groups:                         200   Lag Limits:                   (2, Max)\nObs per group:                     8.00   Collapse:                           No\nNo. Instruments:                     73   Transform (FOD):               No (FD)\nCovariance Type:               Standard   Sample Correction:                  No\n==============================================================================\n                 coef    std err          z      P>|z|      [0.025      0.975]\n------------------------------------------------------------------------------\nL1_Growth      0.5025      0.041     12.125      0.000       0.421       0.584\nCapital        1.1047      0.099     11.177      0.000       0.911       1.298\nLabor         -0.0236      0.104     -0.227      0.820      -0.227       0.180\nWage           0.0628      0.082      0.769      0.442      -0.097       0.223\nInvestment    -0.1117      0.076     -1.478      0.139      -0.260       0.036\nIde           -0.0267      0.018     -1.501      0.133      -0.062       0.008\n==============================================================================\n\n                                Diagnostic Tests                                \n================================================================================\nDiagnostic Test                                    Statistic             P-value\n--------------------------------------------------------------------------------\nArellano-Bond AR(1)                               z = -12.66      Pr > z = 0.000\nArellano-Bond AR(2)                                 z = 1.07      Pr > z = 0.284\nSargan test of overid.                      chi2(67) = 78.99   Pr > chi2 = 0.150\n================================================================================\n\n                           Difference-in-Sargan Tests                           \n================================================================================\nTest                                               Statistic             P-value\n--------------------------------------------------------------------------------\niv(Ide) (Excl. group)                       chi2(66) = 73.66               0.242\n  Difference                                 chi2(1) = 54.91               0.000\n================================================================================\n",
+  "fit_and_summary_text": "                         PyXtabond2 Estimation Results\n================================================================================\nDep. Variable:                   Growth   Wald chi2(6):                   232.04\nModel:             GMM (Difference gmm)   Prob (Stat):                0.0000e+00\nMethod:                        One-Step   Group Variable:                Country\nDate:                  <DATE>   Time variable:                    Year\nTime:                          <TIME>   GMM Variables:         Growth, Capital\nNo. Observations:                  1600   IV Variables:                      Ide\nNo. Groups:                         200   Lag Limits:                   (2, Max)\nObs per group:                     8.00   Collapse:                           No\nNo. Instruments:                     73   Transform (FOD):               No (FD)\nCovariance Type:               Standard   Sample Correction:                  No\n==============================================================================\n                 coef    std err          z      P>|z|      [0.025      0.975]\n------------------------------------------------------------------------------\nL1_Growth      0.5025      0.041     12.125      0.000       0.421       0.584\nCapital        1.1047      0.099     11.177      0.000       0.911       1.298\nLabor         -0.0236      0.104     -0.227      0.820      -0.227       0.180\nWage           0.0628      0.082      0.769      0.442      -0.097       0.223\nInvestment    -0.1117      0.076     -1.478      0.139      -0.260       0.036\nIde           -0.0267      0.018     -1.501      0.133      -0.062       0.008\n==============================================================================\n\n                                Diagnostic Tests                                \n================================================================================\nDiagnostic Test                                    Statistic             P-value\n--------------------------------------------------------------------------------\nArellano-Bond AR(1)                               z = -12.66      Pr > z = 0.000\nArellano-Bond AR(2)                                 z = 1.07      Pr > z = 0.284\nSargan test of overid.                      chi2(67) = 78.99   Pr > chi2 = 0.150\n================================================================================\n\n                           Difference-in-Sargan Tests                           \n================================================================================\nTest                                               Statistic             P-value\n--------------------------------------------------------------------------------\niv(Ide) (Excl. group)                       chi2(66) = 73.66               0.242\n  Difference                                  chi2(1) = 5.33               0.021\n================================================================================\n",
   "model_repr": "<PyXtabond2 (unfitted): difference GMM, one-step, classical, dep_var='Growth', gmm_vars=['Growth', 'Capital'], iv_vars=['Ide'], collapse=False. Call .fit() to estimate.>",
   "p_values": [
    "0x0.0p+0",
@@ -1072,8 +1072,8 @@
    "-0x1.7a7a312fe02f4p+0",
    "-0x1.80552b26b4416p+0"
   ],
-  "to_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{GMM Estimation Results (difference GMM)}\n\\begin{tabular}{lrrrrrr}\n\\toprule\n & Coefficient & Std. Error & z & P>|z| & CI Lower & CI Upper \\\\\n\\midrule\nL1\\_Growth & 0.5025 & 0.0414 & 12.1252 & 0.0000 & 0.4213 & 0.5837 \\\\\nCapital & 1.1047 & 0.0988 & 11.1771 & 0.0000 & 0.9110 & 1.2984 \\\\\nLabor & -0.0236 & 0.1037 & -0.2272 & 0.8203 & -0.2269 & 0.1798 \\\\\nWage & 0.0628 & 0.0817 & 0.7689 & 0.4420 & -0.0973 & 0.2228 \\\\\nInvestment & -0.1117 & 0.0755 & -1.4784 & 0.1393 & -0.2598 & 0.0364 \\\\\nIde & -0.0267 & 0.0178 & -1.5013 & 0.1333 & -0.0617 & 0.0082 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.5cm}\n\\begin{tabular}{lll}\n\\toprule\nTest & Statistic & P-value \\\\\n\\midrule\nArellano-Bond AR(1) & -12.66 & 0.000 \\\\\nArellano-Bond AR(2) & 1.07 & 0.284 \\\\\nSargan test & 78.99 & 0.150 \\\\\nDiff-in-Sargan: iv(Ide) & 54.91 & 0.000 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
-  "to_latex_full": "% Exact raw output from PyXtabond2 estimation\n\\begin{verbatim}\n                         PyXtabond2 Estimation Results\n================================================================================\nDep. Variable:                   Growth   Wald chi2(6):                   232.04\nModel:             GMM (Difference gmm)   Prob (Stat):                0.0000e+00\nMethod:                        One-Step   Group Variable:                Country\nDate:                  <DATE>   Time variable:                    Year\nTime:                          <TIME>   GMM Variables:         Growth, Capital\nNo. Observations:                  1600   IV Variables:                      Ide\nNo. Groups:                         200   Lag Limits:                   (2, Max)\nObs per group:                     8.00   Collapse:                           No\nNo. Instruments:                     73   Transform (FOD):               No (FD)\nCovariance Type:               Standard   Sample Correction:                  No\n==============================================================================\n                 coef    std err          z      P>|z|      [0.025      0.975]\n------------------------------------------------------------------------------\nL1_Growth      0.5025      0.041     12.125      0.000       0.421       0.584\nCapital        1.1047      0.099     11.177      0.000       0.911       1.298\nLabor         -0.0236      0.104     -0.227      0.820      -0.227       0.180\nWage           0.0628      0.082      0.769      0.442      -0.097       0.223\nInvestment    -0.1117      0.076     -1.478      0.139      -0.260       0.036\nIde           -0.0267      0.018     -1.501      0.133      -0.062       0.008\n==============================================================================\n\n                                Diagnostic Tests                                \n================================================================================\nDiagnostic Test                                    Statistic             P-value\n--------------------------------------------------------------------------------\nArellano-Bond AR(1)                               z = -12.66      Pr > z = 0.000\nArellano-Bond AR(2)                                 z = 1.07      Pr > z = 0.284\nSargan test of overid.                      chi2(67) = 78.99   Pr > chi2 = 0.150\n================================================================================\n\n                           Difference-in-Sargan Tests                           \n================================================================================\nTest                                               Statistic             P-value\n--------------------------------------------------------------------------------\niv(Ide) (Excl. group)                       chi2(66) = 73.66               0.242\n  Difference                                 chi2(1) = 54.91               0.000\n================================================================================\n\\end{verbatim}\n",
+  "to_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{GMM Estimation Results (difference GMM)}\n\\begin{tabular}{lrrrrrr}\n\\toprule\n & Coefficient & Std. Error & z & P>|z| & CI Lower & CI Upper \\\\\n\\midrule\nL1\\_Growth & 0.5025 & 0.0414 & 12.1252 & 0.0000 & 0.4213 & 0.5837 \\\\\nCapital & 1.1047 & 0.0988 & 11.1771 & 0.0000 & 0.9110 & 1.2984 \\\\\nLabor & -0.0236 & 0.1037 & -0.2272 & 0.8203 & -0.2269 & 0.1798 \\\\\nWage & 0.0628 & 0.0817 & 0.7689 & 0.4420 & -0.0973 & 0.2228 \\\\\nInvestment & -0.1117 & 0.0755 & -1.4784 & 0.1393 & -0.2598 & 0.0364 \\\\\nIde & -0.0267 & 0.0178 & -1.5013 & 0.1333 & -0.0617 & 0.0082 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.5cm}\n\\begin{tabular}{lll}\n\\toprule\nTest & Statistic & P-value \\\\\n\\midrule\nArellano-Bond AR(1) & -12.66 & 0.000 \\\\\nArellano-Bond AR(2) & 1.07 & 0.284 \\\\\nSargan test & 78.99 & 0.150 \\\\\nDiff-in-Sargan: iv(Ide) & 5.33 & 0.021 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+  "to_latex_full": "% Exact raw output from PyXtabond2 estimation\n\\begin{verbatim}\n                         PyXtabond2 Estimation Results\n================================================================================\nDep. Variable:                   Growth   Wald chi2(6):                   232.04\nModel:             GMM (Difference gmm)   Prob (Stat):                0.0000e+00\nMethod:                        One-Step   Group Variable:                Country\nDate:                  <DATE>   Time variable:                    Year\nTime:                          <TIME>   GMM Variables:         Growth, Capital\nNo. Observations:                  1600   IV Variables:                      Ide\nNo. Groups:                         200   Lag Limits:                   (2, Max)\nObs per group:                     8.00   Collapse:                           No\nNo. Instruments:                     73   Transform (FOD):               No (FD)\nCovariance Type:               Standard   Sample Correction:                  No\n==============================================================================\n                 coef    std err          z      P>|z|      [0.025      0.975]\n------------------------------------------------------------------------------\nL1_Growth      0.5025      0.041     12.125      0.000       0.421       0.584\nCapital        1.1047      0.099     11.177      0.000       0.911       1.298\nLabor         -0.0236      0.104     -0.227      0.820      -0.227       0.180\nWage           0.0628      0.082      0.769      0.442      -0.097       0.223\nInvestment    -0.1117      0.076     -1.478      0.139      -0.260       0.036\nIde           -0.0267      0.018     -1.501      0.133      -0.062       0.008\n==============================================================================\n\n                                Diagnostic Tests                                \n================================================================================\nDiagnostic Test                                    Statistic             P-value\n--------------------------------------------------------------------------------\nArellano-Bond AR(1)                               z = -12.66      Pr > z = 0.000\nArellano-Bond AR(2)                                 z = 1.07      Pr > z = 0.284\nSargan test of overid.                      chi2(67) = 78.99   Pr > chi2 = 0.150\n================================================================================\n\n                           Difference-in-Sargan Tests                           \n================================================================================\nTest                                               Statistic             P-value\n--------------------------------------------------------------------------------\niv(Ide) (Excl. group)                       chi2(66) = 73.66               0.242\n  Difference                                  chi2(1) = 5.33               0.021\n================================================================================\n\\end{verbatim}\n",
   "x_names": [
    "L1_Growth",
    "Capital",
@@ -1283,12 +1283,12 @@
   "diag": {
    "ar": {
     "1": [
-     "-0x1.32cf5d54cee1dp+3",
-     "0x1.0fec4c578be70p-70"
+     "-0x1.32dc20890ed2bp+3",
+     "0x1.0bd939c6170d2p-70"
     ],
     "2": [
-     "0x1.09f6a871aca4dp+1",
-     "0x1.35092fc91ec61p-5"
+     "0x1.09fa3669f6afbp+1",
+     "0x1.34f43aa08b521p-5"
     ]
    },
    "df": 83,
@@ -1799,12 +1799,12 @@
   "diag": {
    "ar": {
     "1": [
-     "-0x1.79eeb4da7ff2ep+1",
-     "0x1.9d064f9f0ff13p-9"
+     "-0x1.79e70cec5a520p+1",
+     "0x1.9d565b4d9e7acp-9"
     ],
     "2": [
-     "0x1.ebf71694be10ap+0",
-     "0x1.bf9975cabd06dp-5"
+     "0x1.ebfc92cc36530p+0",
+     "0x1.bf835d4da27b6p-5"
     ]
    },
    "df": 13,
@@ -2669,12 +2669,12 @@
   "diag": {
    "ar": {
     "1": [
-     "-0x1.b1a551ce49a88p+2",
-     "0x1.b38e223b85dd7p-37"
+     "-0x1.b1add2e235f28p+2",
+     "0x1.b1fe7b6e44531p-37"
     ],
     "2": [
-     "0x1.9b4767f20ddc6p-1",
-     "0x1.afefda2257656p-2"
+     "0x1.9b52bc8cc50bfp-1",
+     "0x1.afe2c1f3b6fc2p-2"
     ]
    },
    "df": 67,
@@ -3815,12 +3815,12 @@
   "diag": {
    "ar": {
     "1": [
-     "-0x1.d7271acb7fa6fp+2",
-     "0x1.98b2debbcd8a7p-43"
+     "-0x1.d71ee7d020d14p+2",
+     "0x1.9a3beb801c149p-43"
     ],
     "2": [
-     "-0x1.99176851cba38p-5",
-     "0x1.eb9ba55fd6821p-1"
+     "-0x1.9911e8c19582bp-5",
+     "0x1.eb9beb7a9db76p-1"
     ]
    },
    "df": 67,
@@ -4296,8 +4296,8 @@
     {
      "df_rest": 66,
      "diff_df": 1,
-     "diff_p": "0x1.0000000000000p-53",
-     "diff_stat": "0x1.140d37b12ab35p+6",
+     "diff_p": "0x1.ce20b9bed3b44p-3",
+     "diff_stat": "0x1.77d44ddee4280p+0",
      "name": "iv(Ide)",
      "p_rest": "0x1.4b77e61cac460p-6",
      "stat_rest": "0x1.6e7414b4df889p+6"
@@ -4346,7 +4346,7 @@
    "y_lvl",
    "z_rank"
   ],
-  "fit_and_summary_text": "                         PyXtabond2 Estimation Results\n================================================================================\nDep. Variable:                   Growth   Wald chi2(6):                   181.31\nModel:             GMM (Difference gmm)   Prob (Stat):                0.0000e+00\nMethod:                        One-Step   Group Variable:                Country\nDate:                  <DATE>   Time variable:                    Year\nTime:                          <TIME>   GMM Variables:         Growth, Capital\nNo. Observations:                  1143   IV Variables:                      Ide\nNo. Groups:                         200   Lag Limits:                   (2, Max)\nObs per group:                     5.71   Collapse:                           No\nNo. Instruments:                     73   Transform (FOD):               No (FD)\nCovariance Type:               Standard   Sample Correction:                  No\n==============================================================================\n                 coef    std err          z      P>|z|      [0.025      0.975]\n------------------------------------------------------------------------------\nL1_Growth      0.4702      0.055      8.505      0.000       0.362       0.579\nCapital        1.1937      0.095     12.585      0.000       1.008       1.380\nLabor          0.1925      0.089      2.160      0.031       0.018       0.367\nWage          -0.1066      0.084     -1.273      0.203      -0.271       0.058\nInvestment    -0.1098      0.083     -1.325      0.185      -0.272       0.053\nIde           -0.0208      0.021     -0.979      0.328      -0.062       0.021\n==============================================================================\n\n                                Diagnostic Tests                                \n================================================================================\nDiagnostic Test                                    Statistic             P-value\n--------------------------------------------------------------------------------\nArellano-Bond AR(1)                                z = -8.78      Pr > z = 0.000\nArellano-Bond AR(2)                                z = -0.23      Pr > z = 0.816\nSargan test of overid.                      chi2(67) = 93.08   Pr > chi2 = 0.019\n================================================================================\n\n                           Difference-in-Sargan Tests                           \n================================================================================\nTest                                               Statistic             P-value\n--------------------------------------------------------------------------------\niv(Ide) (Excl. group)                       chi2(66) = 91.61               0.020\n  Difference                                 chi2(1) = 69.01               0.000\n================================================================================\n",
+  "fit_and_summary_text": "                         PyXtabond2 Estimation Results\n================================================================================\nDep. Variable:                   Growth   Wald chi2(6):                   181.31\nModel:             GMM (Difference gmm)   Prob (Stat):                0.0000e+00\nMethod:                        One-Step   Group Variable:                Country\nDate:                  <DATE>   Time variable:                    Year\nTime:                          <TIME>   GMM Variables:         Growth, Capital\nNo. Observations:                  1143   IV Variables:                      Ide\nNo. Groups:                         200   Lag Limits:                   (2, Max)\nObs per group:                     5.71   Collapse:                           No\nNo. Instruments:                     73   Transform (FOD):               No (FD)\nCovariance Type:               Standard   Sample Correction:                  No\n==============================================================================\n                 coef    std err          z      P>|z|      [0.025      0.975]\n------------------------------------------------------------------------------\nL1_Growth      0.4702      0.055      8.505      0.000       0.362       0.579\nCapital        1.1937      0.095     12.585      0.000       1.008       1.380\nLabor          0.1925      0.089      2.160      0.031       0.018       0.367\nWage          -0.1066      0.084     -1.273      0.203      -0.271       0.058\nInvestment    -0.1098      0.083     -1.325      0.185      -0.272       0.053\nIde           -0.0208      0.021     -0.979      0.328      -0.062       0.021\n==============================================================================\n\n                                Diagnostic Tests                                \n================================================================================\nDiagnostic Test                                    Statistic             P-value\n--------------------------------------------------------------------------------\nArellano-Bond AR(1)                                z = -8.78      Pr > z = 0.000\nArellano-Bond AR(2)                                z = -0.23      Pr > z = 0.816\nSargan test of overid.                      chi2(67) = 93.08   Pr > chi2 = 0.019\n================================================================================\n\n                           Difference-in-Sargan Tests                           \n================================================================================\nTest                                               Statistic             P-value\n--------------------------------------------------------------------------------\niv(Ide) (Excl. group)                       chi2(66) = 91.61               0.020\n  Difference                                  chi2(1) = 1.47               0.226\n================================================================================\n",
   "model_repr": "<PyXtabond2 (unfitted): difference GMM, one-step, classical, dep_var='Growth', gmm_vars=['Growth', 'Capital'], iv_vars=['Ide'], collapse=False. Call .fit() to estimate.>",
   "p_values": [
    "0x0.0p+0",
@@ -4397,8 +4397,8 @@
    "-0x1.5330e9abed0cbp+0",
    "-0x1.f514265f6b512p-1"
   ],
-  "to_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{GMM Estimation Results (difference GMM)}\n\\begin{tabular}{lrrrrrr}\n\\toprule\n & Coefficient & Std. Error & z & P>|z| & CI Lower & CI Upper \\\\\n\\midrule\nL1\\_Growth & 0.4702 & 0.0553 & 8.5048 & 0.0000 & 0.3618 & 0.5785 \\\\\nCapital & 1.1937 & 0.0949 & 12.5854 & 0.0000 & 1.0078 & 1.3796 \\\\\nLabor & 0.1925 & 0.0891 & 2.1599 & 0.0308 & 0.0178 & 0.3671 \\\\\nWage & -0.1066 & 0.0838 & -1.2729 & 0.2030 & -0.2708 & 0.0576 \\\\\nInvestment & -0.1098 & 0.0829 & -1.3250 & 0.1852 & -0.2722 & 0.0526 \\\\\nIde & -0.0208 & 0.0213 & -0.9787 & 0.3277 & -0.0624 & 0.0209 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.5cm}\n\\begin{tabular}{lll}\n\\toprule\nTest & Statistic & P-value \\\\\n\\midrule\nArellano-Bond AR(1) & -8.78 & 0.000 \\\\\nArellano-Bond AR(2) & -0.23 & 0.816 \\\\\nSargan test & 93.08 & 0.019 \\\\\nDiff-in-Sargan: iv(Ide) & 69.01 & 0.000 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
-  "to_latex_full": "% Exact raw output from PyXtabond2 estimation\n\\begin{verbatim}\n                         PyXtabond2 Estimation Results\n================================================================================\nDep. Variable:                   Growth   Wald chi2(6):                   181.31\nModel:             GMM (Difference gmm)   Prob (Stat):                0.0000e+00\nMethod:                        One-Step   Group Variable:                Country\nDate:                  <DATE>   Time variable:                    Year\nTime:                          <TIME>   GMM Variables:         Growth, Capital\nNo. Observations:                  1143   IV Variables:                      Ide\nNo. Groups:                         200   Lag Limits:                   (2, Max)\nObs per group:                     5.71   Collapse:                           No\nNo. Instruments:                     73   Transform (FOD):               No (FD)\nCovariance Type:               Standard   Sample Correction:                  No\n==============================================================================\n                 coef    std err          z      P>|z|      [0.025      0.975]\n------------------------------------------------------------------------------\nL1_Growth      0.4702      0.055      8.505      0.000       0.362       0.579\nCapital        1.1937      0.095     12.585      0.000       1.008       1.380\nLabor          0.1925      0.089      2.160      0.031       0.018       0.367\nWage          -0.1066      0.084     -1.273      0.203      -0.271       0.058\nInvestment    -0.1098      0.083     -1.325      0.185      -0.272       0.053\nIde           -0.0208      0.021     -0.979      0.328      -0.062       0.021\n==============================================================================\n\n                                Diagnostic Tests                                \n================================================================================\nDiagnostic Test                                    Statistic             P-value\n--------------------------------------------------------------------------------\nArellano-Bond AR(1)                                z = -8.78      Pr > z = 0.000\nArellano-Bond AR(2)                                z = -0.23      Pr > z = 0.816\nSargan test of overid.                      chi2(67) = 93.08   Pr > chi2 = 0.019\n================================================================================\n\n                           Difference-in-Sargan Tests                           \n================================================================================\nTest                                               Statistic             P-value\n--------------------------------------------------------------------------------\niv(Ide) (Excl. group)                       chi2(66) = 91.61               0.020\n  Difference                                 chi2(1) = 69.01               0.000\n================================================================================\n\\end{verbatim}\n",
+  "to_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{GMM Estimation Results (difference GMM)}\n\\begin{tabular}{lrrrrrr}\n\\toprule\n & Coefficient & Std. Error & z & P>|z| & CI Lower & CI Upper \\\\\n\\midrule\nL1\\_Growth & 0.4702 & 0.0553 & 8.5048 & 0.0000 & 0.3618 & 0.5785 \\\\\nCapital & 1.1937 & 0.0949 & 12.5854 & 0.0000 & 1.0078 & 1.3796 \\\\\nLabor & 0.1925 & 0.0891 & 2.1599 & 0.0308 & 0.0178 & 0.3671 \\\\\nWage & -0.1066 & 0.0838 & -1.2729 & 0.2030 & -0.2708 & 0.0576 \\\\\nInvestment & -0.1098 & 0.0829 & -1.3250 & 0.1852 & -0.2722 & 0.0526 \\\\\nIde & -0.0208 & 0.0213 & -0.9787 & 0.3277 & -0.0624 & 0.0209 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.5cm}\n\\begin{tabular}{lll}\n\\toprule\nTest & Statistic & P-value \\\\\n\\midrule\nArellano-Bond AR(1) & -8.78 & 0.000 \\\\\nArellano-Bond AR(2) & -0.23 & 0.816 \\\\\nSargan test & 93.08 & 0.019 \\\\\nDiff-in-Sargan: iv(Ide) & 1.47 & 0.226 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
+  "to_latex_full": "% Exact raw output from PyXtabond2 estimation\n\\begin{verbatim}\n                         PyXtabond2 Estimation Results\n================================================================================\nDep. Variable:                   Growth   Wald chi2(6):                   181.31\nModel:             GMM (Difference gmm)   Prob (Stat):                0.0000e+00\nMethod:                        One-Step   Group Variable:                Country\nDate:                  <DATE>   Time variable:                    Year\nTime:                          <TIME>   GMM Variables:         Growth, Capital\nNo. Observations:                  1143   IV Variables:                      Ide\nNo. Groups:                         200   Lag Limits:                   (2, Max)\nObs per group:                     5.71   Collapse:                           No\nNo. Instruments:                     73   Transform (FOD):               No (FD)\nCovariance Type:               Standard   Sample Correction:                  No\n==============================================================================\n                 coef    std err          z      P>|z|      [0.025      0.975]\n------------------------------------------------------------------------------\nL1_Growth      0.4702      0.055      8.505      0.000       0.362       0.579\nCapital        1.1937      0.095     12.585      0.000       1.008       1.380\nLabor          0.1925      0.089      2.160      0.031       0.018       0.367\nWage          -0.1066      0.084     -1.273      0.203      -0.271       0.058\nInvestment    -0.1098      0.083     -1.325      0.185      -0.272       0.053\nIde           -0.0208      0.021     -0.979      0.328      -0.062       0.021\n==============================================================================\n\n                                Diagnostic Tests                                \n================================================================================\nDiagnostic Test                                    Statistic             P-value\n--------------------------------------------------------------------------------\nArellano-Bond AR(1)                                z = -8.78      Pr > z = 0.000\nArellano-Bond AR(2)                                z = -0.23      Pr > z = 0.816\nSargan test of overid.                      chi2(67) = 93.08   Pr > chi2 = 0.019\n================================================================================\n\n                           Difference-in-Sargan Tests                           \n================================================================================\nTest                                               Statistic             P-value\n--------------------------------------------------------------------------------\niv(Ide) (Excl. group)                       chi2(66) = 91.61               0.020\n  Difference                                  chi2(1) = 1.47               0.226\n================================================================================\n\\end{verbatim}\n",
   "x_names": [
    "L1_Growth",
    "Capital",
@@ -4608,12 +4608,12 @@
   "diag": {
    "ar": {
     "1": [
-     "-0x1.1df7e88aea85fp+3",
-     "0x1.da2e3c8f83620p-62"
+     "-0x1.1e018786ed4dfp+3",
+     "0x1.d52b5cda19875p-62"
     ],
     "2": [
-     "0x1.812a7f5a6f9b0p-1",
-     "0x1.cebac0e37348cp-2"
+     "0x1.8132b52344cf1p-1",
+     "0x1.ceb0e192355c4p-2"
     ]
    },
    "df": 83,
@@ -5124,12 +5124,12 @@
   "diag": {
    "ar": {
     "1": [
-     "-0x1.31efd09676a18p+1",
-     "0x1.13f1fb84992c3p-6"
+     "-0x1.31f73331b542fp+1",
+     "0x1.13c6a469e9009p-6"
     ],
     "2": [
-     "-0x1.b128db821107fp-1",
-     "0x1.9715e5624e9bap-2"
+     "-0x1.b12ffe0cc21b2p-1",
+     "0x1.970def8d38b84p-2"
     ]
    },
    "df": 13,
@@ -5994,12 +5994,12 @@
   "diag": {
    "ar": {
     "1": [
-     "-0x1.048c1e5910c1ep+3",
-     "0x1.bfdf06363dbbcp-52"
+     "-0x1.0493b98232a1fp+3",
+     "0x1.bc72de28d6615p-52"
     ],
     "2": [
-     "0x1.903d5d631c651p-1",
-     "0x1.bcce2aec5afeep-2"
+     "0x1.903ff38f254c7p-1",
+     "0x1.bccb2073c383cp-2"
     ]
    },
    "df": 67,

@@ -13,6 +13,11 @@ removal is the only approved API change. Run this file as a script to
 
     python tests/api/api_baseline.py capture
     python tests/api/api_baseline.py compare     # bit-for-bit report (gate B.1.6)
+    python tests/api/api_baseline.py recapture SPEC...   # E.3.4: rewrite these specs only
+
+``recapture`` rewrites the outputs of the named specifications (every dataset) and refuses to
+write anything if another specification changed: the corrections of the known deviations
+from Stata (E.3.4, approved on 4 December 2026) must move only the cases they concern.
 """
 
 from __future__ import annotations
@@ -309,6 +314,21 @@ def compare_numbers(ref, new, rel=0.0):
     return total, same, bad
 
 
+def _recapture(ref_out: dict, specs: set) -> int:
+    """Rewrite the outputs of ``specs`` only; refuse if any other specification changed."""
+    new_out = collect_outputs()
+    changed = sorted(k for k in ref_out if ref_out[k] != new_out[k])
+    unexpected = [k for k in changed if k.split("/", 1)[1] not in specs]
+    if unexpected:
+        print("refused, outside the named specifications:", *unexpected, sep="\n  ")
+        return 1
+    for k in changed:
+        ref_out[k] = new_out[k]
+    OUT_PATH.write_text(json.dumps(ref_out, indent=1, sort_keys=True), encoding="utf-8")
+    print(f"rewritten {len(changed)} entries:", *changed, sep="\n  ")
+    return 0
+
+
 def main(argv):
     mode = argv[1] if len(argv) > 1 else "compare"
     if mode == "capture":
@@ -321,6 +341,8 @@ def main(argv):
         return 0
     ref_api = json.loads(API_PATH.read_text(encoding="utf-8"))
     ref_out = json.loads(OUT_PATH.read_text(encoding="utf-8"))
+    if mode == "recapture":
+        return _recapture(ref_out, set(argv[2:]))
     api_ok = collect_api() == ref_api
     numeric_keys = ("beta", "se", "t_stats", "p_values", "ci_lower", "ci_upper", "diag")
     new_out = collect_outputs()

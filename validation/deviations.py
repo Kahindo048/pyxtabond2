@@ -5,6 +5,10 @@ defect of the 0.0.4 code inherited unchanged, root-caused against ``xtabond2.mat
 corrected in block E (stateless estimation), where the golden tests of these cases switch from
 ``xfail`` to passing (``strict=True``: a fix that makes one pass must remove it from here).
 
+Corrected on 5 December 2026 (E.3.4), and removed from here: ``small-ar`` (the AR tests read the
+variance before the ``small`` factor), ``small-onestep`` (difference-in-Sargan with sigma^2
+before it), ``h1-diffsargan`` (the full statistic is the reported Sargan).
+
 ``FAMILIES`` explains each family once; ``KNOWN`` maps each case to its family.
 """
 
@@ -16,22 +20,6 @@ FAMILIES: dict[str, str] = {
         "(xtabond2.mata:1409, X2[_it + forward]), so its gmm() lag(a b) counts from t+1; "
         "Python counts from t. Python lag (a-1, b-1) gives exactly Stata's lag(a b) "
         "(checked on p_dfod2r: b, V, j, Sargan, Hansen identical)."
-    ),
-    "small-ar": (
-        "small: the AR tests use the variances before the small-sample factor "
-        "(xtabond2.mata:549-563: V is rescaled, *pV and m2VZXA are not; :614 passes pV). "
-        "Python rescales and then divides the factor back out in compute_ar, which does not "
-        "land on the same matrices (V2 divided by a cluster factor it never had)."
-    ),
-    "small-onestep": (
-        "small, one-step non-robust: Stata computes Sargan and the difference-in-Sargan "
-        "S = H*sig2 with sig2 before the small factor (:417-431), and the AR tests with "
-        "H*sig2 after it (:565, :1111) but V1 before it (:419); Python uses one sig2 for all."
-    ),
-    "h1-diffsargan": (
-        "h(1) difference GMM: the unrestricted statistic agrees, but the difference uses "
-        "another full statistic than the reported Sargan (Stata: sargan - unrestricted, "
-        "xtabond2.mata:603)."
     ),
     "groups-diffsargan": (
         "several gmm()/iv() groups: Stata tests every group whose removal keeps the model "
@@ -66,18 +54,6 @@ _BY_FAMILY: dict[str, tuple[str, ...]] = {
         "u_sfod2rs",
         "ab_s2rcfod",
     ),  # fmt: skip
-    "small-ar": (
-        "p_d2rs",
-        "p_s1rs",
-        "p_s2rsc",
-        "u_d2rs",
-        "u_s2rsc",
-        "ab_s2rs",
-        "v6_s1rs",
-        "v9a_s2rs",
-    ),  # fmt: skip
-    "small-onestep": ("p_d1s", "u_d1s"),
-    "h1-diffsargan": ("p_dh1", "u_dh1"),
     "groups-diffsargan": ("p_sgroups", "u_sgroups", "v4_groups"),
     "cluster-small-S": ("p_sclid", "u_sclid"),
     "cluster-small-onestep": ("p_sclreg1", "u_sclreg1"),
