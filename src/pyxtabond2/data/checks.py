@@ -16,7 +16,7 @@ import pandas as pd
 
 from .._errors import DataError, MissingColumnError, TimeVariableError
 
-__all__ = ["check_panel_columns", "check_variables", "repeated_periods"]
+__all__ = ["check_integer_periods", "check_panel_columns", "check_variables", "repeated_periods"]
 
 
 def check_panel_columns(df: pd.DataFrame, id_col: str, time_col: str) -> None:
@@ -37,6 +37,21 @@ def check_panel_columns(df: pd.DataFrame, id_col: str, time_col: str) -> None:
     if not numeric:
         raise TimeVariableError(
             f"time_col {time_col!r} must hold numeric periods (found dtype {df[time_col].dtype})."
+        )
+
+
+def check_integer_periods(times: pd.Series, time_col: str) -> None:
+    """Check that the (non-missing) periods are whole numbers, as ``tsset`` requires.
+
+    0.0.4 truncated 2000.5 to 2000 without a word, which put two periods on one date.
+    """
+    # Stata: tsset refuses a time variable with non-integer values
+    values = times.to_numpy(dtype=np.float64)
+    fractional = values != np.floor(values)
+    if fractional.any():
+        raise TimeVariableError(
+            f"time_col {time_col!r} must hold whole periods "
+            f"(found {values[fractional][0]!r}); Stata's tsset refuses non-integer times."
         )
 
 

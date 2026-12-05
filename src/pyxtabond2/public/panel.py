@@ -11,7 +11,7 @@ import pandas as pd
 import numpy as np
 
 from .._errors import warn_user
-from ..data.checks import check_panel_columns, repeated_periods
+from ..data.checks import check_integer_periods, check_panel_columns, repeated_periods
 from ..data.panel import Panel
 from ..data.transforms import _diff_group, _fod_group, _lag_group
 from ..data.transforms import scatter_to_grid  # noqa: F401  (re-exported, 0.0.4 path)
@@ -81,6 +81,7 @@ class PanelData:
             raise ValueError("No valid observations remain after filtering missing IDs and time periods.")
         elif len(df_clean) < initial_obs:
             print(f"Warning: {initial_obs - len(df_clean)} observations were dropped due to missing ID or time values.")
+        check_integer_periods(df_clean[self.time_col], self.time_col)
 
         # Create the MultiIndex (equivalent to 'tsset') and enforce strict sorting
         df_clean = df_clean.set_index([self.id_col, self.time_col]).sort_index(level=[0, 1])

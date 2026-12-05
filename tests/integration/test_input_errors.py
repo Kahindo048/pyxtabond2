@@ -54,6 +54,18 @@ def test_time_not_numeric(df: pd.DataFrame) -> None:
         _fit(df)
 
 
+def test_time_not_whole(df: pd.DataFrame) -> None:
+    df["Year"] = df["Year"] + 0.5
+    with pytest.raises(ValueError, match="time_col 'Year' must hold whole periods"):
+        _fit(df)
+
+
+def test_time_as_whole_floats_still_works(df: pd.DataFrame) -> None:
+    ref = _fit(df.copy())
+    df["Year"] = df["Year"].astype(float)
+    np.testing.assert_array_equal(_fit(df).beta, ref.beta)
+
+
 def test_time_as_object_integers_still_works(df: pd.DataFrame) -> None:
     ref = _fit(df.copy())
     df["Year"] = df["Year"].astype(object)
