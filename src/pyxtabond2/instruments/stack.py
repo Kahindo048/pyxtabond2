@@ -25,6 +25,8 @@ class GMMSystem:
     ``t_index`` is the row's period on the calendar grid, offset by ``T_span`` for the levels
     equation. ``y_lvl`` / ``X_lvl`` (one dense ``T_span``-row array per unit) are built only
     for ``orthogonal``, whose AR test re-differences the levels residuals; empty otherwise.
+    ``z_rows`` given, ``Z`` is the instruments' grid and row i of the system is its row
+    ``z_rows[i]``: the fit copies the rows it keeps once, instead of a stacked copy first (F.2).
     """
 
     y: np.ndarray
@@ -38,6 +40,7 @@ class GMMSystem:
     X_lvl: list
     T_span: int
     z_columns: ZColumns | None = None
+    z_rows: np.ndarray | None = None
 
 
 def _observed(
@@ -144,7 +147,7 @@ def build_system(
     return GMMSystem(
         y=np.concatenate(y_parts)[perm].reshape(-1, 1),
         X=np.concatenate(X_parts)[perm],
-        Z=Z_full[np.r_[d_grid, l_grid][perm]],
+        Z=Z_full,
         group_ids=group_ids,
         is_level=is_level[perm],
         t_index=np.concatenate(t_parts)[perm],
@@ -153,4 +156,5 @@ def build_system(
         X_lvl=X_lvl,
         T_span=T_span,
         z_columns=z_columns,
+        z_rows=np.r_[d_grid, l_grid][perm].astype(np.int64),
     )

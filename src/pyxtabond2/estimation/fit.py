@@ -29,7 +29,7 @@ from ..core.hmatrix import _build_H
 from ..core.linalg import _inv_or_pinv, moment_weight_dropped
 from ..core.partition import Partition
 from ..instruments.stack import GMMSystem
-from ..kernels.moments import take_block
+from ..kernels.moments import complete_rows, nonzero_columns, take_block
 from . import tests as spec_tests
 from .spec import Xtabond2Spec
 from .variance import effective_obs, onestep_robust_variance
@@ -50,10 +50,21 @@ __all__ = [
 ]
 
 
-def usable_rows(y: np.ndarray, X: np.ndarray, Z: np.ndarray) -> np.ndarray:
-    """Rows with no missing value in y, X or Z."""
+_ROW_CHUNKS = 16  # fixed blocks of rows for nonzero_columns, whatever the number of threads
+
+
+def usable_rows(
+    y: np.ndarray, X: np.ndarray, Z: np.ndarray, z_rows: np.ndarray | None = None
+) -> np.ndarray:
+    """Rows with no missing value in y, X or Z (row i of Z: ``z_rows[i]``, by default i)."""
     # Stata: xtabond2.mata:225-260 (touse)
-    return ~np.isnan(y).flatten() & ~np.isnan(X).any(axis=1) & ~np.isnan(Z).any(axis=1)
+    if z_rows is None:
+        z_rows = np.arange(len(y), dtype=np.int64)
+    return complete_rows(_float64(y).reshape(-1), _float64(X), _float64(Z), z_rows)
+
+
+def _float64(a: np.ndarray) -> np.ndarray:
+    return np.ascontiguousarray(a, dtype=np.float64)
 
 
 def drop_zero_columns(Z: np.ndarray) -> np.ndarray:
@@ -71,12 +82,17 @@ def _drop_zero_columns(Z: np.ndarray) -> tuple[np.ndarray, np.ndarray | None]:
     return np.take(Z, np.flatnonzero(kept), axis=1), kept
 
 
-def _usable_block(Z: np.ndarray, valid: np.ndarray) -> tuple[np.ndarray, np.ndarray | None]:
-    """``_drop_zero_columns(Z[valid])`` in one copy: the rows and the kept columns at once."""
-    kept = np.any((Z != 0)[valid], axis=0)
+def _usable_block(
+    Z: np.ndarray, valid: np.ndarray, z_rows: np.ndarray | None = None
+) -> tuple[np.ndarray, np.ndarray | None]:
+    """``_drop_zero_columns(Z[z_rows][valid])`` in one copy: the rows and kept columns at once."""
+    Z = _float64(Z)
     rows = np.flatnonzero(valid).astype(np.int64)
+    if z_rows is not None:
+        rows = z_rows[rows]
+    kept = nonzero_columns(Z, rows, _ROW_CHUNKS)
     cols = np.arange(Z.shape[1], dtype=np.int64) if kept.all() else np.flatnonzero(kept)
-    block = take_block(np.ascontiguousarray(Z, dtype=np.float64), rows, cols.astype(np.int64))
+    block = take_block(Z, rows, cols.astype(np.int64))
     return block, (None if kept.all() else kept)
 
 
@@ -219,10 +235,10 @@ def fit(spec: Xtabond2Spec, system: GMMSystem, *, full_diagnostics: bool = True)
     "Roodman trick" refit); the estimates never depend on it.
     """
     # Stata: xtabond2.mata:380-566
-    valid = usable_rows(system.y, system.X, system.Z)
+    valid = usable_rows(system.y, system.X, system.Z, system.z_rows)
     y = system.y[valid]
     X = system.X[valid]
-    Z, kept = _usable_block(system.Z, valid)
+    Z, kept = _usable_block(system.Z, valid, system.z_rows)
     z_tests = None
     if system.z_columns is not None:
         z_tests = system.z_columns.exclude

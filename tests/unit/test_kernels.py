@@ -236,6 +236,30 @@ def test_take_block() -> None:
     )
 
 
+@pytest.mark.parametrize("p_nan", [0.0, 0.05, 0.5])
+def test_complete_rows(p_nan: float) -> None:
+    y, X, Z = RNG.normal(size=200), RNG.normal(size=(200, 3)), RNG.normal(size=(300, 6))
+    for a in (y, X, Z):
+        a[RNG.random(a.shape) < p_nan] = np.nan
+    z_rows = RNG.permutation(300)[:200].astype(np.int64)
+    np.testing.assert_array_equal(
+        km.complete_rows(y, X, Z, z_rows), ref_m.complete_rows_python(y, X, Z, z_rows)
+    )
+
+
+@pytest.mark.parametrize("n_chunks", [1, 3, 16, 400])
+def test_nonzero_columns(n_chunks: int) -> None:
+    Z = RNG.normal(size=(300, 9))
+    Z[:, [0, 4]] = 0.0
+    Z[::2, 7] = 0.0  # non-zero on odd rows only
+    Z[5, 8], Z[:, 8] = 0.0, 0.0
+    Z[6, 8] = -0.0
+    for rows in (np.arange(300), np.arange(0, 300, 2), np.array([], dtype=np.int64)):
+        np.testing.assert_array_equal(
+            km.nonzero_columns(Z, rows, n_chunks), ref_m.nonzero_columns_python(Z, rows, n_chunks)
+        )
+
+
 @pytest.mark.parametrize("shuffled", [False, True])
 def test_group_of_rows(shuffled: bool) -> None:
     part, n = _partition(20, 5, shuffled)

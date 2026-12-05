@@ -233,3 +233,74 @@ def take_block(Z: np.ndarray, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
         for j in range(len(cols)):
             out[i, j] = Z[r, cols[j]]
     return out
+
+
+@pjit
+def complete_rows(y: np.ndarray, X: np.ndarray, Z: np.ndarray, z_rows: np.ndarray) -> np.ndarray:
+    """Rows with no missing value in y, X or Z, in one parallel pass.
+
+    Stata: xtabond2.mata:225-260 (``touse``: the estimation sample).
+
+    Parameters
+    ----------
+    y : ndarray of float64, shape (n,)
+    X : ndarray of float64, shape (n, k)
+    Z : ndarray of float64, shape (n_z, m)
+    z_rows : ndarray of int64, shape (n,)
+        The row of ``Z`` of each row of y and X.
+
+    Returns
+    -------
+    ndarray of bool, shape (n,)
+    """
+    n = len(y)
+    out = np.empty(n, dtype=np.bool_)
+    for i in prange(n):
+        ok = not np.isnan(y[i])
+        j = 0
+        while ok and j < X.shape[1]:
+            ok = not np.isnan(X[i, j])
+            j += 1
+        j = 0
+        r = z_rows[i]
+        while ok and j < Z.shape[1]:
+            ok = not np.isnan(Z[r, j])
+            j += 1
+        out[i] = ok
+    return out
+
+
+@pjit
+def nonzero_columns(Z: np.ndarray, rows: np.ndarray, n_chunks: int) -> np.ndarray:
+    """Columns of ``Z`` with a non-zero value on ``rows``: ``np.any(Z[rows] != 0, axis=0)``.
+
+    The rows are cut into ``n_chunks`` fixed blocks, each flagged by one thread, then the
+    flags are combined (a logical or: the same result for any number of threads).
+
+    Stata: xtabond2.mata:300-310 (instruments with no non-zero value are dropped).
+
+    Parameters
+    ----------
+    Z : ndarray of float64, shape (n, m)
+    rows : ndarray of int64
+        The rows looked at.
+    n_chunks : int
+        The number of blocks of rows.
+
+    Returns
+    -------
+    ndarray of bool, shape (m,)
+    """
+    n, m = len(rows), Z.shape[1]
+    flags = np.zeros((n_chunks, m), dtype=np.bool_)
+    for c in prange(n_chunks):
+        for i in range(c * n // n_chunks, (c + 1) * n // n_chunks):
+            r = rows[i]
+            for j in range(m):
+                if Z[r, j] != 0.0:
+                    flags[c, j] = True
+    out = np.zeros(m, dtype=np.bool_)
+    for c in range(n_chunks):
+        for j in range(m):
+            out[j] = out[j] or flags[c, j]
+    return out

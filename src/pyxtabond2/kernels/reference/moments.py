@@ -57,3 +57,15 @@ def sparse_h_gram_python(
 def take_block_python(Z: np.ndarray, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
     """Do the same as :func:`pyxtabond2.kernels.moments.take_block`."""
     return Z[np.ix_(rows, cols)]
+
+
+def complete_rows_python(
+    y: np.ndarray, X: np.ndarray, Z: np.ndarray, z_rows: np.ndarray
+) -> np.ndarray:
+    """Do the same as :func:`pyxtabond2.kernels.moments.complete_rows`."""
+    return ~np.isnan(y) & ~np.isnan(X).any(axis=1) & ~np.isnan(Z[z_rows]).any(axis=1)
+
+
+def nonzero_columns_python(Z: np.ndarray, rows: np.ndarray, n_chunks: int) -> np.ndarray:
+    """Do the same as :func:`pyxtabond2.kernels.moments.nonzero_columns`."""
+    return np.any(Z[rows] != 0, axis=0)
