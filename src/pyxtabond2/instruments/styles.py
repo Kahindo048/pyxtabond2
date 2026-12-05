@@ -36,6 +36,16 @@ class GMMStyle:
         Which equation(s) this group instruments. Only meaningful for System
         GMM (``model_type='system'``); Difference GMM only ever has a
         differenced equation. Default "both".
+
+    Notes
+    -----
+    With ``equation="level"``, the group instruments the levels equation with the
+    difference lagged ``min_lag - 1`` periods only, as it does with ``"both"``, and
+    ``max_lag`` is ignored: ``GMMStyle(x, (a, b), equation="level")`` is Stata's
+    ``gmm(x, lag(a-1 a-1) eq(level))``. Stata's ``gmm(x, lag(a b) eq(level))`` uses
+    every lagged difference from ``a`` to ``b`` instead (``DL(a/b).x``, one column per
+    period and lag). This difference from Stata is kept from 0.0.4 so that existing
+    results do not change.
     """
 
     variables: Union[str, List[str]]
