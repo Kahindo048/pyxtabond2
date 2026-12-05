@@ -11,11 +11,14 @@ and the tests of :mod:`pyxtabond2.estimation`, and returns
 
 from __future__ import annotations
 
+from dataclasses import dataclass, replace
+
 import numpy as np
 import pandas as pd
 
-from .._errors import DataError, warn_user
+from .._errors import DataError, SpecificationError, warn_user
 from ..data.checks import check_variables
+from ..data.operators import expand_names, ts_values
 from ..data.panel import numeric_columns
 from ..estimation.diff_sargan import diff_in_hansen, full_statistic
 from ..estimation.fit import fit as fit_model
@@ -238,23 +241,37 @@ class PyXtabond2:
         t_max = df_clean.index.get_level_values(self.time_col).max()
         T_span = t_max - t_min + 1
 
+        # Stata's operators in names (L.y, L(1/2).y, D.x): columns computed by period, under
+        # Stata's names; the model's attributes keep the names as typed.
+        names = _resolve_operators(
+            df_clean, panel._layout, dep_var_custom, self.x_vars,
+            self._gmm_styles, self._iv_styles,
+        )
+        dep_var_custom = names.dep_var
+        x_vars, gmm_styles, iv_styles = names.x_vars, names.gmm_styles, names.iv_styles
+        # Without operators these are the attributes themselves, as in 0.0.4.
+        gmm_vars = (self.gmm_vars if gmm_styles == self._gmm_styles
+                    else [v for grp in gmm_styles for v in grp.variables])
+        iv_vars = (self.iv_vars if iv_styles == self._iv_styles
+                   else [v for grp in iv_styles for v in grp.variables])
+
         check_variables(
-            df_clean, [dep_var_custom, *self.x_vars, *self.gmm_vars, *self.iv_vars],
-            sample_defining=[dep_var_custom, *self.x_vars],
+            df_clean, [dep_var_custom, *x_vars, *gmm_vars, *iv_vars],
+            sample_defining=[dep_var_custom, *x_vars],
         )
         df_clean['_cons'] = 1.0
         df_clean['D__cons'] = 0.0
         if self.orthogonal: df_clean['FOD__cons'] = 0.0
 
         trans_prefix = 'FOD_' if self.orthogonal else 'D_'
-        all_vars = set([dep_var_custom] + self.x_vars + self.gmm_vars + self.iv_vars)
+        all_vars = set([dep_var_custom] + x_vars + gmm_vars + iv_vars)
         if '_cons' in all_vars: all_vars.remove('_cons')
         layout = panel._layout
 
         complete = None
         if self.orthogonal:
             # Stata: xtabond2.mata:204 (Complete: dependent variable and regressors observed)
-            regs = [dep_var_custom] + [x for x in self.x_vars if x != '_cons']
+            regs = [dep_var_custom] + [x for x in x_vars if x != '_cons']
             complete = ~df_clean[regs].isna().any(axis=1).to_numpy()
         for v in all_vars:
             if trans_prefix + v not in df_clean.columns:
@@ -269,7 +286,7 @@ class PyXtabond2:
 
         columns = numeric_columns(df_clean)
         Z_sys_full, z_columns = instrument_matrix(
-            layout, columns, self._gmm_styles, self._iv_styles,
+            layout, columns, gmm_styles, iv_styles,
             system=self.model_type == 'system', orthogonal=self.orthogonal,
         )
 
@@ -284,17 +301,17 @@ class PyXtabond2:
             # Factorize to integer codes so it can be numeric or string-valued.
             cluster_codes, _ = pd.factorize(cluster_raw, sort=False)
 
-        x_names_final = self.x_vars + ['_cons'] if self.model_type == 'system' else self.x_vars
+        x_names_final = x_vars + ['_cons'] if self.model_type == 'system' else x_vars
         gmm_system = build_system(
             panel=layout, Z_full=Z_sys_full, columns=columns,
-            dep_var=dep_var_custom, x_vars=self.x_vars, iv_styles=self._iv_styles,
+            dep_var=dep_var_custom, x_vars=x_vars, iv_styles=iv_styles,
             system=self.model_type == 'system', orthogonal=self.orthogonal,
             unit_labels=df_clean.index.get_level_values(0).to_numpy(),
             cluster_codes=cluster_codes, z_columns=z_columns,
         )
 
         # 3. Estimation: stateless fit on the stacked system, then the 0.0.4 engine view.
-        spec = self._spec(dep_var_custom)
+        spec = self._spec(dep_var_custom, x_vars, gmm_styles, iv_styles)
         result = fit_model(spec, gmm_system, full_diagnostics=full_diagnostics)
         engine = GMMEngine._from_fit(
             result, small=self.small, orthogonal=self.orthogonal,
@@ -315,7 +332,7 @@ class PyXtabond2:
                 orthogonal=self.orthogonal,
             )
             diff_sargan_results = diff_in_hansen(
-                result, system=spec.system, iv_vars=self.iv_vars,
+                result, system=spec.system, iv_vars=iv_vars,
                 twostep=self.twostep, robust=self.robust, h=self.h, orthogonal=self.orthogonal,
                 stat_full=stat_full_c, df_full=df_full_c,
                 test_names=z_columns.names,
@@ -336,8 +353,8 @@ class PyXtabond2:
 
         return PyXtabond2Results(
             beta, se, engine, diag, x_names_final, dep_var_custom, m_name, s_name,
-            gmm_vars=self.gmm_vars,
-            iv_vars=self.iv_vars,
+            gmm_vars=gmm_vars,
+            iv_vars=iv_vars,
             lag_limits=self.lag_limits_diff,
             collapse=self.collapse,
             orthogonal=self.orthogonal,
@@ -345,17 +362,61 @@ class PyXtabond2:
             time_col=self.time_col
         )
 
-    def _spec(self, dep_var):
+    def _spec(self, dep_var, x_vars=None, gmm_styles=None, iv_styles=None):
         """The model as an :class:`Xtabond2Spec`, from the attributes as they are now.
 
         Built at each fit, never stored: 0.0.4 read its attributes at fit time, so a model
-        changed after construction (``model.twostep = True``) is fitted as changed.
+        changed after construction (``model.twostep = True``) is fitted as changed. The
+        variable lists default to the attributes; the fit passes them with operators expanded.
         """
+        x_vars = self.x_vars if x_vars is None else x_vars
+        gmm_styles = self._gmm_styles if gmm_styles is None else gmm_styles
+        iv_styles = self._iv_styles if iv_styles is None else iv_styles
         return Xtabond2Spec(
             id_col=self.id_col, time_col=self.time_col, dep_var=dep_var,
-            x_vars=tuple(self.x_vars), gmm=tuple(self._gmm_styles), iv=tuple(self._iv_styles),
+            x_vars=tuple(x_vars), gmm=tuple(gmm_styles), iv=tuple(iv_styles),
             model_type=self.model_type, twostep=self.twostep, robust=self.robust,
             lag_limits_diff=self.lag_limits_diff, collapse=self.collapse,
             orthogonal=self.orthogonal, small=self.small, h=self.h, artests=self.artests,
             arlevels=self.arlevels, cluster=self.cluster,
         )
+
+
+@dataclass(frozen=True)
+class _Names:
+    """Variable names of one fit, Stata's operators expanded to columns."""
+
+    dep_var: str
+    x_vars: list
+    gmm_styles: list
+    iv_styles: list
+
+
+def _resolve_operators(df_clean, layout, dep_var, x_vars, gmm_styles, iv_styles) -> _Names:
+    """Expand ``L.``/``D.`` names and add their columns to ``df_clean`` (in place).
+
+    Names that are columns, and names without operators, are returned as they are: without
+    any operator this is the identity, and the fit is that of 0.0.4.
+    """
+    columns = set(df_clean.columns)
+    dep, dep_ops = expand_names([dep_var], columns)
+    if len(dep) != 1:
+        raise SpecificationError(f"dep_var {dep_var!r} must name a single variable.")
+    x_new, ops = expand_names(x_vars, columns)
+    ops = list(dict.fromkeys(dep_ops + ops))
+
+    def styles(groups: list) -> list:
+        out = []
+        for grp in groups:
+            names, grp_ops = expand_names(grp.variables, columns)
+            ops.extend(op for op in grp_ops if op not in ops)
+            out.append(grp if names == grp.variables else replace(grp, variables=names))
+        return out
+
+    gmm_new, iv_new = styles(gmm_styles), styles(iv_styles)
+    for op in ops:
+        if op.var not in columns:
+            raise KeyError(f"The variable '{op.var}' does not exist in the panel.")
+        check_variables(df_clean, [op.var])
+        df_clean[op.name] = ts_values(layout, df_clean[op.var].to_numpy(dtype=np.float64), op)
+    return _Names(dep[0], x_new, gmm_new, iv_new)

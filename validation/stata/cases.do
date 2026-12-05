@@ -377,4 +377,18 @@ di as txt _n "=== sim_s2rc ==="
 capture noisily xtabond2 y L1.y x w, gmm(y x, lag(2 .) collapse) iv(w) twostep robust
 if _rc di as err "case sim_s2rc failed: " _rc
 else pyx_save sim_s2rc
+
+use "../data/abdata.dta", clear
+xtset id year
+di as txt _n "=== ops_ab ==="
+capture noisily xtabond2 n L.n L(0/1).w D.k LD.k, gmm(L.n, lag(1 3)) iv(L(0/1).w D.k LD.k) noleveleq twostep robust
+if _rc di as err "case ops_ab failed: " _rc
+else pyx_save ops_ab
+
+use "../data/panel_gap.dta", clear
+xtset country_id Year
+di as txt _n "=== ops_gap ==="
+capture noisily xtabond2 Growth L(1/2).Growth Capital D.Labor, gmm(L.Growth, lag(1 3) collapse) gmm(Capital, lag(2 .)) iv(D.Labor) twostep robust
+if _rc di as err "case ops_gap failed: " _rc
+else pyx_save ops_gap
 exit, clear

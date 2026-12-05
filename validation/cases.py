@@ -312,6 +312,35 @@ def _build() -> tuple[Case, ...]:
         "sim_s2rc": {"system": True, "twostep": True, "robust": True, "collapse": True},
     }
     cases += [Case(tag=t, data="sim2000", **_SIM, **o) for t, o in sim.items()]
+    # Stata's time-series operators in the names (E.1.2), on panels with gaps.
+    cases += [
+        Case(
+            tag="ops_ab",
+            data="abdata",
+            y="n",
+            x=("L.n", "L(0/1).w", "D.k", "LD.k"),
+            groups=(
+                Group("gmm", ("L.n",), (1, 3)),
+                Group("iv", ("L(0/1).w", "D.k", "LD.k")),
+            ),
+            twostep=True,
+            robust=True,
+        ),
+        Case(
+            tag="ops_gap",
+            data="panel_gap",
+            y="Growth",
+            x=("L(1/2).Growth", "Capital", "D.Labor"),
+            groups=(
+                Group("gmm", ("L.Growth",), (1, 3), collapse=True),
+                Group("gmm", ("Capital",), (2, None)),
+                Group("iv", ("D.Labor",)),
+            ),
+            system=True,
+            twostep=True,
+            robust=True,
+        ),
+    ]
     return tuple(cases)
 
 
