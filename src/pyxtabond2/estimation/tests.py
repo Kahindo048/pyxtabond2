@@ -1,8 +1,9 @@
 """Specification tests: Sargan, Hansen, Wald, Arellano-Bond AR(l).
 
-Stateless: every input is passed explicitly. The arithmetic is that of 0.0.4's
-``GMMEngine.get_diagnostics`` and ``get_wald_test``, moved without change;
-:func:`diagnose` runs them all on a :class:`~pyxtabond2._containers.GMMFit`.
+Stateless: every input is passed explicitly. The statistics are those of 0.0.4's
+``GMMEngine.get_diagnostics`` and ``get_wald_test``; the AR sums over units of the difference
+and levels equations are taken on a units x periods grid (F.2.1), the same sums in another
+order. :func:`diagnose` runs them all on a :class:`~pyxtabond2._containers.GMMFit`.
 """
 
 from __future__ import annotations
@@ -16,7 +17,6 @@ import scipy.stats as stats
 from .._containers import Diagnostics, GMMFit
 from ..core.hmatrix import _build_H_diff, _xform_matrix
 from ..core.partition import Partition
-from ..data.transforms import scatter_to_grid
 
 
 def chi2_p(stat: float, df: int) -> float:
@@ -262,53 +262,42 @@ class _ARSums:
         self.ZHw = ZHw
 
 
-def _dense_unit(
-    e_rows: np.ndarray, X_rows: np.ndarray, Z_rows: np.ndarray, t_rows: np.ndarray, T: int
-) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Residuals, regressors and instruments of a unit on the T-long calendar grid (NaN gaps)."""
-    e_dense = scatter_to_grid(e_rows, t_rows, T)
-    X_dense = np.full((T, X_rows.shape[1]), np.nan)
-    X_dense[t_rows] = X_rows
-    Z_dense = np.full((T, Z_rows.shape[1]), np.nan)
-    Z_dense[t_rows] = Z_rows
-    return e_dense, X_dense, Z_dense
-
-
-def _add_unit(
-    inp: ARInputs,
-    acc: _ARSums,
-    lag: int,
-    grids: tuple[np.ndarray, np.ndarray, np.ndarray],
-    H: np.ndarray,
-    C: np.ndarray,
-    e_unit: np.ndarray,
-    Z_unit: np.ndarray,
+def _ar_sums_grid(
+    inp: ARInputs, lag: int, acc: _ARSums, *, levels: bool, H: np.ndarray, C: np.ndarray
 ) -> None:
-    """Add one unit's terms (the diff and levels cases share this arithmetic)."""
-    e_dense, X_dense, Z_dense = grids
+    """Add every unit's terms for the residuals of one equation, all units at once.
+
+    The equation's residuals go on a units x periods grid (NaN where a unit has no row); w is
+    the grid lagged ``lag`` periods and only the cells where both are observed count. Per unit,
+    ew_i = sum w e; then Xw = sum w X over those cells; robust or two-step: wHw = sum ew_i^2 and
+    ZHw = sum ew_i e_i'Z_i over all the unit's rows; one-step non-robust: wHw = sum w'Hw and
+    ZHw = sum (w'C)Z on the equation's rows (H and C scaled by sigma^2).
+    """
+    # Stata: xtabond2.mata:1098-1169
     T = inp.T_span
-    w_i = np.full(T, np.nan)
-    if lag < T:
-        w_i[lag:] = e_dense[:-lag]
-    valid = ~np.isnan(w_i) & ~np.isnan(e_dense)
-    if np.sum(valid) <= 0:
-        return
-    ew_i = np.sum(w_i[valid] * e_dense[valid])
-    acc.ew += ew_i
-    acc.Xw = acc.Xw + w_i[valid].reshape(1, -1) @ X_dense[valid]
+    assert inp.t_index is not None
+    unit = inp.units.group_of_rows()
+    rows = np.flatnonzero(inp.is_level if levels else ~inp.is_level)
+    u = unit[rows]
+    t = inp.t_index[rows].astype(np.int64) - (T if levels else 0)
+    e = inp.e.reshape(-1)
+    E = np.full((inp.units.n_groups, T), np.nan)
+    E[u, t] = e[rows]
+    W = np.full_like(E, np.nan)
+    W[:, lag:] = E[:, :-lag]
+    valid = ~np.isnan(W) & ~np.isnan(E)
+    W0 = np.where(valid, W, 0.0)
+    ew = (W0 * np.where(valid, E, 0.0)).sum(axis=1)
+    acc.ew += float(ew.sum())
+    acc.Xw = acc.Xw + (W0[u, t] @ inp.X[rows]).reshape(1, -1)
     if inp.nonrobust_onestep:
-        H_scaled = H * inp.sig2
-        C_scaled = C * inp.sig2
-        w_val = w_i[valid].reshape(-1, 1)
-        H_val = H_scaled[np.ix_(valid, valid)]
-        C_cross = C_scaled[valid, :]
-        acc.wHw = acc.wHw + (w_val.T @ H_val @ w_val)[0, 0]
-        # Zero, not NaN: an absent period still has a (zero) column in C_cross
-        # (xtabond2.mata zeroes the rows outside touse2).
-        acc.ZHw = acc.ZHw + (w_val.T @ C_cross @ np.nan_to_num(Z_dense))
+        H_scaled, C_scaled = H * inp.sig2, C * inp.sig2
+        acc.wHw = acc.wHw + float(np.sum((W0 @ H_scaled) * W0))
+        # Zero, not NaN, outside the equation's rows (xtabond2.mata zeroes them outside touse2).
+        acc.ZHw = acc.ZHw + ((W0 @ C_scaled)[u, t] @ inp.Z[rows]).reshape(1, -1)
     else:
-        acc.wHw = acc.wHw + ew_i**2
-        acc.ZHw = acc.ZHw + ew_i * (e_unit.reshape(1, -1) @ Z_unit)
+        acc.wHw = acc.wHw + float(np.sum(ew**2))
+        acc.ZHw = acc.ZHw + ((ew[unit] * e) @ inp.Z).reshape(1, -1)
 
 
 def _ar_sums_levels(inp: ARInputs, lag: int, acc: _ARSums) -> None:
@@ -317,30 +306,14 @@ def _ar_sums_levels(inp: ARInputs, lag: int, acc: _ARSums) -> None:
     T = inp.T_span
     H = np.eye(T, dtype=np.float64)
     C = H if inp.h == 1 else _build_H_diff(T)
-    for g in range(inp.units.n_groups):
-        rows = inp.units.rows(g)
-        e_g = inp.e[rows].flatten()
-        Z_g = inp.Z[rows]
-        lev = inp.is_level[rows]
-        assert inp.t_index is not None
-        t_lev = (inp.t_index[rows][lev] - T).astype(np.int64)
-        grids = _dense_unit(e_g[lev], inp.X[rows][lev], Z_g[lev], t_lev, T)
-        _add_unit(inp, acc, lag, grids, H, C, e_g, Z_g)
+    _ar_sums_grid(inp, lag, acc, levels=True, H=H, C=C)
 
 
 def _ar_sums_diff(inp: ARInputs, lag: int, acc: _ARSums) -> None:
     """First-difference residuals (the default)."""
     T = inp.T_span
     H = np.eye(T, dtype=np.float64) if inp.h == 1 else _build_H_diff(T)
-    for g in range(inp.units.n_groups):
-        rows = inp.units.rows(g)
-        e_g = inp.e[rows].flatten()
-        Z_g = inp.Z[rows]
-        dif = ~inp.is_level[rows]
-        assert inp.t_index is not None
-        t_dif = inp.t_index[rows][dif].astype(np.int64)
-        grids = _dense_unit(e_g[dif], inp.X[rows][dif], Z_g[dif], t_dif, T)
-        _add_unit(inp, acc, lag, grids, H, H, e_g, Z_g)
+    _ar_sums_grid(inp, lag, acc, levels=False, H=H, C=H)
 
 
 def _ar_sums_orthogonal(inp: ARInputs, lag: int, acc: _ARSums) -> None:  # noqa: C901
