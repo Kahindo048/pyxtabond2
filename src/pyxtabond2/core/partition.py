@@ -71,13 +71,29 @@ class Partition:
         Always an index array, never a slice: indexing with it copies the group's rows, as the
         0.0.4 boolean masks did. A view (slice) would start at an arbitrary offset of the
         parent buffer, and BLAS then takes another summation path: results move in the last
-        bits (seen on the api baseline: 838 of 2268 numbers, up to 7e-11 relative). Block F
-        replaces these loops with kernels and lifts the constraint.
+        bits (seen on the api baseline: 838 of 2268 numbers, up to 7e-11 relative). The sums
+        over groups go through :mod:`pyxtabond2.kernels.moments` (F.2.1).
         """
         start, end = int(self.offsets[g]), int(self.offsets[g + 1])
         if self.order is None:
             return np.arange(start, end)
         return self.order[start:end]
+
+    @property
+    def kernel_order(self) -> np.ndarray:
+        """``order`` as the kernels take it: empty when the groups are contiguous ranges."""
+        return np.zeros(0, dtype=np.int64) if self.order is None else self.order
+
+    def group_of_rows(self) -> np.ndarray:
+        """Group of each row (rows outside every group: -1)."""
+        n = int(self.offsets[-1])
+        counts = np.diff(self.offsets)
+        out = np.repeat(np.arange(self.n_groups, dtype=np.int64), counts)
+        if self.order is None:
+            return out
+        by_row = np.full(max(n, int(self.order.max(initial=-1)) + 1), -1, dtype=np.int64)
+        by_row[self.order] = out
+        return by_row
 
     def mask(self, g: int, n_rows: int) -> np.ndarray:
         """Boolean mask of group ``g`` over ``n_rows`` rows."""

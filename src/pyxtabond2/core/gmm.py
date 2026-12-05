@@ -1,8 +1,9 @@
 """GMM building blocks: moment accumulation, one-step weight, GMM solve, Windmeijer.
 
 Pure functions on arrays and :class:`~pyxtabond2.core.partition.Partition` objects, without
-any notion of panel options. The arithmetic follows 0.0.4 operation for operation (block E is
-a move, checked bit for bit); the speed-ups come in block F.
+any notion of panel options. The sums over groups are taken in one pass by the kernels of
+:mod:`pyxtabond2.kernels.moments`, then turned into k x k matrices by a single product
+(F.2.1): the same sums as 0.0.4's loop over groups, added in another order (last bits only).
 """
 
 from __future__ import annotations
@@ -11,8 +12,23 @@ from collections.abc import Sequence
 
 import numpy as np
 
+from ..kernels.moments import block_h_product, weighted_group_sums
 from .linalg import _inv_or_pinv
 from .partition import Partition
+
+
+def _symmetric(A: np.ndarray) -> np.ndarray:
+    return (A + A.T) / 2.0
+
+
+def group_moments(Z: np.ndarray, e: np.ndarray, groups: Partition) -> np.ndarray:
+    """Z_g'e_g of every group, one row per group (G x k)."""
+    return weighted_group_sums(
+        np.ascontiguousarray(Z, dtype=np.float64),
+        np.ascontiguousarray(e.reshape(-1), dtype=np.float64),
+        groups.offsets,
+        groups.kernel_order,
+    )
 
 
 def _accumulate_ZeZe(Z: np.ndarray, e: np.ndarray, group_masks: Sequence[np.ndarray]) -> np.ndarray:  # noqa: N802
@@ -35,14 +51,8 @@ def accumulate_S(Z: np.ndarray, e: np.ndarray, groups: Partition) -> np.ndarray:
     Groups are units (``robust``, two-step) or clusters (``cluster()``).
     """
     # Stata: xtabond2.mata:428-460
-    n_instr = Z.shape[1]
-    S = np.zeros((n_instr, n_instr), dtype=np.float64)
-    e_flat = e.reshape(-1)
-    for g in range(groups.n_groups):
-        rows = groups.rows(g)
-        Ze = Z[rows].T @ e_flat[rows]
-        S += np.outer(Ze, Ze)
-    return S
+    M = group_moments(Z, e, groups)
+    return _symmetric(M.T @ M)
 
 
 def one_step_weight(
@@ -58,23 +68,16 @@ def one_step_weight(
     (identity when ``t_index`` is ``None``).
     """
     # Stata: xtabond2.mata:382-412
-    n_instr = Z.shape[1]
-    S1 = np.zeros((n_instr, n_instr), dtype=np.float64)
-    if H_full is None:
-        for g in range(units.n_groups):
-            Z_g = Z[units.rows(g)]
-            S1 += Z_g.T @ Z_g
-        return _inv_or_pinv(S1)
-    for g in range(units.n_groups):
-        rows = units.rows(g)
-        Z_g = Z[rows]
-        if t_index is not None:
-            t_idx_g = t_index[rows].astype(np.int64)
-            H_g = H_full[np.ix_(t_idx_g, t_idx_g)]
-        else:
-            H_g = np.eye(len(Z_g), dtype=np.float64)
-        S1 += Z_g.T @ H_g @ Z_g
-    return _inv_or_pinv(S1)
+    if H_full is None or t_index is None:
+        return _inv_or_pinv(_symmetric(Z.T @ Z))
+    HZ = block_h_product(
+        np.ascontiguousarray(Z, dtype=np.float64),
+        units.offsets,
+        units.kernel_order,
+        np.ascontiguousarray(t_index, dtype=np.int64),
+        np.ascontiguousarray(H_full),
+    )
+    return _inv_or_pinv(_symmetric(Z.T @ HZ))
 
 
 def gmm_solve(
@@ -115,17 +118,16 @@ def windmeijer(
     V1_robust = VZXA1 @ S2 @ VZXA1.T
     V1_robust = (V1_robust + V1_robust.T) / 2.0
 
-    D_sum = np.zeros((Z.shape[1], X.shape[1]), dtype=np.float64)
+    # D_sum = sum over clusters of (Z_g'e1_g . a) Z_g'X_g + (Z_g'e1_g) (a' Z_g'X_g), a = A2 Z'e2:
+    # the first term weights each row by its cluster's scalar, the second sums (Z_g a)' X_g.
     A2Ze = W2 @ Z.T @ e2
-    for g in range(clusters.n_groups):
-        rows = clusters.rows(g)
-        Z_g = Z[rows]
-        X_g = X[rows]
-        e1_g = e1[rows]
-        Ze1 = e1_g.T @ Z_g
-        ZXi = Z_g.T @ X_g
-        scalar_part = (Ze1 @ A2Ze)[0, 0]
-        D_sum += scalar_part * ZXi + (Ze1.T @ A2Ze.T) @ ZXi
+    a = A2Ze.reshape(-1)
+    M1 = group_moments(Z, e1, clusters)
+    s_row = (M1 @ a)[clusters.group_of_rows()]
+    Q = weighted_group_sums(
+        np.ascontiguousarray(X, dtype=np.float64), Z @ a, clusters.offsets, clusters.kernel_order
+    )
+    D_sum = Z.T @ (X * s_row[:, None]) + M1.T @ Q
     if scale != 1.0:
         # Stata: xtabond2.mata:499,508
         D_sum = D_sum * scale

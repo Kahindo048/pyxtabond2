@@ -13,11 +13,14 @@ import sys
 import numpy as np
 import pytest
 
+from pyxtabond2.core.partition import Partition
 from pyxtabond2.data.transforms import _diff_group, _fod_group, _lag_group
 from pyxtabond2.kernels import instruments as k
+from pyxtabond2.kernels import moments as km
 from pyxtabond2.kernels import sweep as ksweep
 from pyxtabond2.kernels import transforms as kt
 from pyxtabond2.kernels.reference import instruments as ref
+from pyxtabond2.kernels.reference import moments as ref_m
 from pyxtabond2.kernels.reference import sweep as ref_sweep
 from pyxtabond2.kernels.reference import transforms as ref_t
 from pyxtabond2.kernels.reference.transforms import _fod_group_python
@@ -158,3 +161,44 @@ def test_sweep(n: int, rank_drop: int) -> None:
     inv_r, dropped_r = ref_sweep.sweep(a, floor)
     np.testing.assert_array_equal(dropped_k, dropped_r)
     np.testing.assert_allclose(inv_k, inv_r, rtol=1e-10, atol=1e-12)
+
+
+def _partition(n_groups: int, sizes_max: int, shuffled: bool) -> tuple[Partition, int]:
+    """Groups of 0 to ``sizes_max`` rows, contiguous or interleaved (clusters)."""
+    sizes = RNG.integers(0, sizes_max + 1, size=n_groups)
+    labels = np.repeat(np.arange(n_groups), sizes)
+    if shuffled:
+        labels = RNG.permutation(labels)
+    return Partition.from_labels(labels), len(labels)
+
+
+@pytest.mark.parametrize("shuffled", [False, True])
+@pytest.mark.parametrize(("n_groups", "sizes_max", "m"), [(1, 6, 3), (7, 4, 5), (40, 12, 9)])
+def test_weighted_group_sums(shuffled: bool, n_groups: int, sizes_max: int, m: int) -> None:
+    part, n = _partition(n_groups, sizes_max, shuffled)
+    values, weights = RNG.normal(size=(n, m)), RNG.normal(size=n)
+    got = km.weighted_group_sums(values, weights, part.offsets, part.kernel_order)
+    want = ref_m.weighted_group_sums_python(values, weights, part.offsets, part.kernel_order)
+    np.testing.assert_allclose(got, want, rtol=1e-12, atol=1e-12)
+
+
+@pytest.mark.parametrize("shuffled", [False, True])
+@pytest.mark.parametrize(("n_groups", "sizes_max", "m"), [(1, 6, 3), (7, 4, 5), (40, 12, 9)])
+def test_block_h_product(shuffled: bool, n_groups: int, sizes_max: int, m: int) -> None:
+    part, n = _partition(n_groups, sizes_max, shuffled)
+    q = 2 * sizes_max
+    H = RNG.normal(size=(q, q))
+    H[RNG.random(size=(q, q)) < 0.4] = 0.0
+    Z, t_index = RNG.normal(size=(n, m)), RNG.integers(0, q, size=n)
+    got = km.block_h_product(Z, part.offsets, part.kernel_order, t_index, H)
+    want = ref_m.block_h_product_python(Z, part.offsets, part.kernel_order, t_index, H)
+    np.testing.assert_allclose(got, want, rtol=1e-12, atol=1e-12)
+
+
+@pytest.mark.parametrize("shuffled", [False, True])
+def test_group_of_rows(shuffled: bool) -> None:
+    part, n = _partition(20, 5, shuffled)
+    owner = part.group_of_rows()
+    for g in range(part.n_groups):
+        np.testing.assert_array_equal(np.flatnonzero(owner == g), np.sort(part.rows(g)))
+    assert len(owner) == n
