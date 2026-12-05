@@ -11,12 +11,11 @@ and the tests of :mod:`pyxtabond2.estimation`, and returns
 
 from __future__ import annotations
 
-import warnings
-
 import numpy as np
 import pandas as pd
 
-from .._errors import DataError, PyXtabond2Warning
+from .._errors import DataError, warn_user
+from ..data.checks import check_variables
 from ..data.panel import numeric_columns
 from ..estimation.diff_sargan import diff_in_hansen, full_statistic
 from ..estimation.fit import fit as fit_model
@@ -239,6 +238,10 @@ class PyXtabond2:
         t_max = df_clean.index.get_level_values(self.time_col).max()
         T_span = t_max - t_min + 1
 
+        check_variables(
+            df_clean, [dep_var_custom, *self.x_vars, *self.gmm_vars, *self.iv_vars],
+            sample_defining=[dep_var_custom, *self.x_vars],
+        )
         df_clean['_cons'] = 1.0
         df_clean['D__cons'] = 0.0
         if self.orthogonal: df_clean['FOD__cons'] = 0.0
@@ -321,13 +324,12 @@ class PyXtabond2:
                 result, small=self.small, h=self.h, orthogonal=self.orthogonal,
                 arlevels=self.arlevels, artests=self.artests, diff_sargan=diff_sargan_results,
             ).as_dict()
-            # Stata's estimation warnings (new in 0.1.0, hence warnings and not print);
-            # stacklevel 3 points at the user's .fit() call.
+            # Stata's estimation warnings (new in 0.1.0, hence warnings and not print)
             for notice in fit_notices(
                 result, twostep=self.twostep, robust=self.robust,
                 diff_tests=bool(diff_sargan_results),
             ):
-                warnings.warn(notice, PyXtabond2Warning, stacklevel=3)
+                warn_user(notice)
         # else: PyXtabond2Results.__init__ only reads engine/beta/se to build coefficients,
         # t-stats, p-values and CIs; diag is read by summary()/export only, so an empty dict
         # is safe for the internal repeated fits, which only read .beta/.se.
