@@ -170,6 +170,8 @@ def _ar_inputs(
     if nonrobust_onestep and fit.sig2_v_1step is not None:
         sig2 = fit.sig2_v_1step
     V = fit.V2 if fit.V2 is not None else fit.V1
+    if two_step_done and not has_robust and fit.V_unscaled is not None:
+        V = fit.V_unscaled  # the reported V2 carries the small factor
     if fit.V_unscaled is not None:
         V_robust = fit.V_unscaled
     else:  # an engine driven by hand: no small factor was applied by the façade

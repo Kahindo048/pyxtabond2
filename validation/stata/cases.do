@@ -88,6 +88,10 @@ di as txt _n "=== p_d2rs ==="
 capture noisily xtabond2 Growth L1.Growth Capital Labor Wage Investment Ide, gmm(Growth Capital, lag(2 .)) iv(Ide) noleveleq twostep robust small
 if _rc di as err "case p_d2rs failed: " _rc
 else pyx_save p_d2rs
+di as txt _n "=== p_d2s ==="
+capture noisily xtabond2 Growth L1.Growth Capital Labor Wage Investment Ide, gmm(Growth Capital, lag(2 .)) iv(Ide) noleveleq twostep small
+if _rc di as err "case p_d2s failed: " _rc
+else pyx_save p_d2s
 di as txt _n "=== p_dcol24 ==="
 capture noisily xtabond2 Growth L1.Growth Capital Labor Wage Investment Ide, gmm(Growth Capital, lag(2 4) collapse) iv(Ide) noleveleq
 if _rc di as err "case p_dcol24 failed: " _rc
@@ -120,6 +124,10 @@ di as txt _n "=== p_s2r ==="
 capture noisily xtabond2 Growth L1.Growth Capital Labor Wage Investment Ide, gmm(Growth Capital, lag(2 .)) iv(Ide) twostep robust
 if _rc di as err "case p_s2r failed: " _rc
 else pyx_save p_s2r
+di as txt _n "=== p_s2s ==="
+capture noisily xtabond2 Growth L1.Growth Capital Labor Wage Investment Ide, gmm(Growth Capital, lag(2 .)) iv(Ide) twostep small
+if _rc di as err "case p_s2s failed: " _rc
+else pyx_save p_s2s
 di as txt _n "=== p_s2rsc ==="
 capture noisily xtabond2 Growth L1.Growth Capital Labor Wage Investment Ide, gmm(Growth Capital, lag(2 .) collapse) iv(Ide) twostep robust small
 if _rc di as err "case p_s2rsc failed: " _rc
@@ -191,6 +199,10 @@ di as txt _n "=== u_d2rs ==="
 capture noisily xtabond2 Growth L1.Growth Capital Labor Wage Investment Ide, gmm(Growth Capital, lag(2 .)) iv(Ide) noleveleq twostep robust small
 if _rc di as err "case u_d2rs failed: " _rc
 else pyx_save u_d2rs
+di as txt _n "=== u_d2s ==="
+capture noisily xtabond2 Growth L1.Growth Capital Labor Wage Investment Ide, gmm(Growth Capital, lag(2 .)) iv(Ide) noleveleq twostep small
+if _rc di as err "case u_d2s failed: " _rc
+else pyx_save u_d2s
 di as txt _n "=== u_dcol24 ==="
 capture noisily xtabond2 Growth L1.Growth Capital Labor Wage Investment Ide, gmm(Growth Capital, lag(2 4) collapse) iv(Ide) noleveleq
 if _rc di as err "case u_dcol24 failed: " _rc
@@ -223,6 +235,10 @@ di as txt _n "=== u_s2r ==="
 capture noisily xtabond2 Growth L1.Growth Capital Labor Wage Investment Ide, gmm(Growth Capital, lag(2 .)) iv(Ide) twostep robust
 if _rc di as err "case u_s2r failed: " _rc
 else pyx_save u_s2r
+di as txt _n "=== u_s2s ==="
+capture noisily xtabond2 Growth L1.Growth Capital Labor Wage Investment Ide, gmm(Growth Capital, lag(2 .)) iv(Ide) twostep small
+if _rc di as err "case u_s2s failed: " _rc
+else pyx_save u_s2s
 di as txt _n "=== u_s2rsc ==="
 capture noisily xtabond2 Growth L1.Growth Capital Labor Wage Investment Ide, gmm(Growth Capital, lag(2 .) collapse) iv(Ide) twostep robust small
 if _rc di as err "case u_s2rsc failed: " _rc

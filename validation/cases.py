@@ -157,6 +157,7 @@ _PANEL_SPECS: dict[str, dict[str, Any]] = {
     "d2": {"twostep": True},
     "d2r": {"twostep": True, "robust": True},
     "d2rs": {"twostep": True, "robust": True, "small": True},
+    "d2s": {"twostep": True, "small": True},  # E.3.5
     "dcol24": {"collapse": True, "lag": (2, 4)},
     "dfod2r": {"orthogonal": True, "twostep": True, "robust": True},
     "dh1": {"h": 1},
@@ -165,6 +166,7 @@ _PANEL_SPECS: dict[str, dict[str, Any]] = {
     "s1rs": {"system": True, "robust": True, "small": True},
     "s2": {"system": True, "twostep": True},
     "s2r": {"system": True, "twostep": True, "robust": True},
+    "s2s": {"system": True, "twostep": True, "small": True},  # E.3.5
     "s2rsc": {"system": True, "twostep": True, "robust": True, "small": True, "collapse": True},
     "sfod1": {"system": True, "orthogonal": True},
     "sfod2rs": {"system": True, "orthogonal": True, "twostep": True, "robust": True, "small": True},

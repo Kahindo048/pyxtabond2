@@ -225,14 +225,15 @@ def _two_step_fit(spec: Xtabond2Spec, base: GMMFit) -> GMMFit:
     """Two-step: Windmeijer variance when robust, the plain two-step one otherwise."""
     step = two_step(base.X, base.Z, base.y, base.W1, base.V1, base.e1, base.clusters, base.S_scale)
     base = replace(base, W2=step.W2, V2=step.V2, beta2=step.beta2, e2=step.e2)
-    if not spec.robust:
-        return replace(base, beta=step.beta2, se=_se(step.V2), V_unscaled=step.V2)
-    V2_robust = step.V2_robust
+    qc = 1.0
     if spec.small:
+        # Stata: xtabond2.mata:562-564 (the same factor, robust or not)
         N_obs_eff = effective_obs(base.is_level, base.n_obs)
-        qc1 = (N_obs_eff - 1.0) / (N_obs_eff - base.k_vars)
-        qc2 = _v_group_scale(spec, base.N_clusters)
-        V2_robust = V2_robust * (qc1 * qc2)
+        qc = (N_obs_eff - 1.0) / (N_obs_eff - base.k_vars) * _v_group_scale(spec, base.N_clusters)
+    if not spec.robust:
+        V2 = step.V2 * qc if spec.small else step.V2
+        return replace(base, V2=V2, beta=step.beta2, se=_se(V2), V_unscaled=step.V2)
+    V2_robust = step.V2_robust * qc if spec.small else step.V2_robust
     return replace(
         base, V2_robust=V2_robust, beta=step.beta2, se=_se(V2_robust), V_unscaled=step.V2_robust
     )
