@@ -10,7 +10,9 @@ variance before the ``small`` factor), ``small-onestep`` (difference-in-Sargan w
 before it), ``h1-diffsargan`` (the full statistic is the reported Sargan), ``cluster-small-S``
 and ``cluster-small-onestep`` (with ``small`` and ``cluster()``, N_c/(N_c-1) multiplies each
 cluster's term of S and of the Windmeijer D, and V only gets (N-1)/(N-k)), ``singular-S2`` (the
-weight is Mata's ``invsym(S)`` when S is singular).
+weight is Mata's ``invsym(S)`` when S is singular), ``fod-lag`` (the forward orthogonal deviation
+of period t is the transformed equation's row t+1 of the calendar grid, gap or not, averaging the
+later complete periods only).
 
 ``FAMILIES`` explains each family once; ``KNOWN`` maps each case to its family.
 """
@@ -18,12 +20,6 @@ weight is Mata's ``invsym(S)`` when S is singular).
 from __future__ import annotations
 
 FAMILIES: dict[str, str] = {
-    "fod-lag": (
-        "orthogonal: Stata stores the forward orthogonal deviation of period t in row t+1 "
-        "(xtabond2.mata:1409, X2[_it + forward]), so its gmm() lag(a b) counts from t+1; "
-        "Python counts from t. Python lag (a-1, b-1) gives exactly Stata's lag(a b) "
-        "(checked on p_dfod2r: b, V, j, Sargan, Hansen identical)."
-    ),
     "groups-diffsargan": (
         "several gmm()/iv() groups: Stata tests every group whose removal keeps the model "
         "identified, iv groups separately, and counts only the levels-equation gmm columns "
@@ -33,15 +29,6 @@ FAMILIES: dict[str, str] = {
 }
 
 _BY_FAMILY: dict[str, tuple[str, ...]] = {
-    "fod-lag": (
-        "p_dfod2r",
-        "p_sfod1",
-        "p_sfod2rs",
-        "u_dfod2r",
-        "u_sfod1",
-        "u_sfod2rs",
-        "ab_s2rcfod",
-    ),  # fmt: skip
     "groups-diffsargan": ("p_sgroups", "u_sgroups", "v4_groups"),
 }
 

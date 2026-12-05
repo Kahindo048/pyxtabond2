@@ -89,6 +89,7 @@ def iv_instruments(
     *,
     include_in_diff: bool,
     include_in_level: bool,
+    shift: int = 0,
 ) -> np.ndarray:
     """IV-style instrument of one variable: one column per equation it enters.
 
@@ -111,7 +112,7 @@ def iv_instruments(
             z_diff = np.zeros(T_span, dtype=np.float64)
             if level is not None:
                 if transformed is not None:
-                    diff_grid = panel.grid(transformed, rows)
+                    diff_grid = panel.grid(transformed, rows, shift)
                 else:
                     diff_grid = panel.diff_grid(level, rows)
                 _fill_iv_diff(z_diff, diff_grid)
@@ -175,6 +176,8 @@ def instrument_matrix(
                 transformed,
                 include_in_diff=include_diff,
                 include_in_level=include_lvl,
+                # Stata: xtabond2.mata:1409 (the deviation of period t is row t+1)
+                shift=1 if orthogonal else 0,
             )
             # In system GMM an iv() variable entering both equations is one column.
             if include_lvl and include_diff and Z_iv.shape[1] > 1:

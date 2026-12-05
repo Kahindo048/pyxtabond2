@@ -13,7 +13,7 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .transforms import scatter_to_grid
+from .transforms import _fod_group, scatter_to_grid
 
 # Stata: xtabond2.mata:118-172 (panelsetup() and the per-unit calendar grid)
 
@@ -50,9 +50,30 @@ class Panel:
         for g in range(self.n_units):
             yield self.rows(g)
 
-    def grid(self, values: np.ndarray, rows: slice) -> np.ndarray:
-        """One unit's values on its calendar grid of length ``T_span`` (NaN where absent)."""
-        return scatter_to_grid(values[rows], self.time[rows], self.T_span)
+    def grid(self, values: np.ndarray, rows: slice, shift: int = 0) -> np.ndarray:
+        """One unit's values on its calendar grid of length ``T_span`` (NaN where absent).
+
+        ``shift`` places the value of period t at period t + shift (dropped past the grid).
+        """
+        if shift == 0:
+            return scatter_to_grid(values[rows], self.time[rows], self.T_span)
+        times = self.time[rows] + shift
+        keep = times < self.T_span
+        return scatter_to_grid(values[rows][keep], times[keep], self.T_span)
+
+    def fod(self, values: np.ndarray, complete: np.ndarray) -> np.ndarray:
+        """Forward orthogonal deviations, over the ``complete`` rows only (NaN elsewhere).
+
+        Stata's ``_Orthog`` averages the later *complete* periods (dependent variable and every
+        regressor observed), whatever the variable; a row that is not complete cannot enter the
+        transformed equation anyway.
+        """
+        # Stata: xtabond2.mata:204,1399-1417
+        masked = np.where(complete, values, np.nan)
+        out = np.empty(len(values), dtype=np.float64)
+        for rows in self.units():
+            out[rows] = _fod_group(masked[rows])
+        return out
 
     def diff_grid(self, values: np.ndarray, rows: slice) -> np.ndarray:
         """First difference row to row of one unit, on the calendar grid.

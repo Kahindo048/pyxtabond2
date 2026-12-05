@@ -8,7 +8,9 @@ accidental regressions while the engine is restructured/optimized. When a
 change is *intended* to alter numbers (e.g. a bugfix), update
 ``fixtures/reference_values.json`` deliberately, for the affected values only, and explain
 the diff (E.3.4, 5 December 2026: the AR tests of the four ``small`` specifications, which
-now read the variance before the small-sample factor, as Stata does).
+now read the variance before the small-sample factor, as Stata does; and every value of
+``sys_fod_collapsed``, whose forward orthogonal deviation of period t is now the transformed
+equation's row t+1 as in Stata: 20 instruments instead of 18).
 """
 
 from __future__ import annotations

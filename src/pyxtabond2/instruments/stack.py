@@ -1,8 +1,9 @@
 """The stacked GMM system: y, X and Z of the observed rows, unit after unit.
 
 For each unit, the transformed-equation rows, then (system GMM) the levels-equation rows, in
-calendar order; rows are those of 0.0.4, in the same order (the engine then drops rows with a
-missing value and all-zero instrument columns).
+calendar order (the estimation then drops rows with a missing value and all-zero instrument
+columns). With ``orthogonal`` the deviation of period t is the transformed equation's row t+1,
+as in Stata (``xtabond2.mata:1409``), gap or not: its ``gmm()`` lags count from t+1.
 """
 
 from __future__ import annotations
@@ -67,6 +68,7 @@ def build_system(  # noqa: C901, PLR0912, PLR0915
     t_idx_list: list = []
     cluster_ids_list: list | None = [] if cluster_codes is not None else None
 
+    shift = 1 if orthogonal else 0
     for gi, sl in enumerate(panel.units()):
         g = unit_labels[sl.start]
         t_off_g = time_off[sl]
@@ -75,7 +77,9 @@ def build_system(  # noqa: C901, PLR0912, PLR0915
         # (t_off_g[mask]), never by position. A missing iv() variable drops the whole
         # equation row (xtabond2.mata:260, rowmissing(Z_IV)); a missing gmm() source only
         # zeroes its own cell (done in the instrument kernels).
-        mask_diff = t_off_g >= 1
+        # Source rows of the transformed equation: a first difference needs t >= 1; the
+        # deviation of period t sits at t+1, which must lie on the grid.
+        mask_diff = (t_off_g + 1 < T_span) if orthogonal else (t_off_g >= 1)
         for iv_grp in iv_styles:
             if iv_grp.equation in ("both", "diff"):
                 for ivar in iv_grp.variables:
@@ -83,32 +87,16 @@ def build_system(  # noqa: C901, PLR0912, PLR0915
         cluster_off_g = cluster_codes[sl] if cluster_codes is not None else None
 
         y_diff = columns[dep_trans][sl][mask_diff].reshape(-1, 1)
-        t_diff = t_off_g[mask_diff]
+        t_diff = t_off_g[mask_diff] + shift
 
         if orthogonal:
-            if not system:
-                y_lvl_g = scatter_to_grid(
-                    columns[dep_var][sl][mask_diff], t_off_g[mask_diff], T_span
-                ).reshape(-1, 1)
-                X_lvl_g = (
-                    np.column_stack(
-                        [
-                            scatter_to_grid(columns[x][sl][mask_diff], t_off_g[mask_diff], T_span)
-                            for x in x_vars
-                        ]
-                    )
-                    if n_x
-                    else np.zeros((T_span, 0))
-                )
-            else:
-                y_lvl_g = scatter_to_grid(columns[dep_var][sl], t_off_g, T_span).reshape(-1, 1)
-                X_lvl_g = (
-                    np.column_stack(
-                        [scatter_to_grid(columns[x][sl], t_off_g, T_span) for x in x_vars]
-                    )
-                    if n_x
-                    else np.zeros((T_span, 0))
-                )
+            # The AR test re-differences the levels residuals (Mata's Y0, X0: every row).
+            y_lvl_g = scatter_to_grid(columns[dep_var][sl], t_off_g, T_span).reshape(-1, 1)
+            X_lvl_g = (
+                np.column_stack([scatter_to_grid(columns[x][sl], t_off_g, T_span) for x in x_vars])
+                if n_x
+                else np.zeros((T_span, 0))
+            )
             Y_lvl_list.append(y_lvl_g)
             X_lvl_list.append(X_lvl_g)
 
@@ -140,7 +128,7 @@ def build_system(  # noqa: C901, PLR0912, PLR0915
                 X_level = np.ones((n_l, 1))
             t_level = t_off_g[mask_level]
 
-            Z_g_diff = Z_block[:T_span][t_off_g[mask_diff]]
+            Z_g_diff = Z_block[:T_span][t_diff]
             Z_g_level = Z_block[T_span:][t_off_g[mask_level]]
 
             Y_stacked.append(np.vstack([y_diff, y_level]))
@@ -161,7 +149,7 @@ def build_system(  # noqa: C901, PLR0912, PLR0915
                 if n_x
                 else np.zeros((len(y_diff), 0))
             )
-            Z_g_diff = Z_block[:T_span][t_off_g[mask_diff]]
+            Z_g_diff = Z_block[:T_span][t_diff]
             n_d = len(y_diff)
             Y_stacked.append(y_diff)
             X_stacked.append(X_diff)

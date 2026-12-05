@@ -131,7 +131,12 @@ def test_balanced_panel_ar_test_unchanged_by_compute_ar_rewrite(df_raw):
     """Hard no-op gate: on the (unmodified) balanced dataset, compute_ar's
     dense-reconstruction rewrite must reduce to the exact previous
     computation -- checked here against a value pinned from the pre-rewrite
-    code (git commit 6cd45e1), not re-derived from the current code."""
+    code (git commit 6cd45e1), not re-derived from the current code.
+
+    Re-pinned on 5 December 2026 (E.3.4, ``fod-lag``): with ``orthogonal`` the
+    deviation of period t is now the transformed equation's row t+1, as in
+    Stata, which changes the instruments and hence these statistics (the
+    orthogonal golden cases of D.2 agree with Stata to four decimals)."""
     model = PyXtabond2(
         _prep(df_raw),
         model_type="system",
@@ -142,5 +147,5 @@ def test_balanced_panel_ar_test_unchanged_by_compute_ar_rewrite(df_raw):
         **COMMON_KW,
     )
     ar1, ar2 = model.fit().diag["ar"][1], model.fit().diag["ar"][2]
-    assert ar1[0] == pytest.approx(-3.8752227439, abs=1e-9)
-    assert ar2[0] == pytest.approx(0.8878427745, abs=1e-9)
+    assert ar1[0] == pytest.approx(-2.6397549286, abs=1e-9)
+    assert ar2[0] == pytest.approx(1.8132498673, abs=1e-9)

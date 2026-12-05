@@ -11,6 +11,7 @@ and the tests of :mod:`pyxtabond2.estimation`, and returns
 
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from .._errors import DataError
@@ -242,15 +243,25 @@ class PyXtabond2:
         trans_prefix = 'FOD_' if self.orthogonal else 'D_'
         all_vars = set([dep_var_custom] + self.x_vars + self.gmm_vars + self.iv_vars)
         if '_cons' in all_vars: all_vars.remove('_cons')
+        layout = panel._layout
 
+        complete = None
+        if self.orthogonal:
+            # Stata: xtabond2.mata:204 (Complete: dependent variable and regressors observed)
+            regs = [dep_var_custom] + [x for x in self.x_vars if x != '_cons']
+            complete = ~df_clean[regs].isna().any(axis=1).to_numpy()
         for v in all_vars:
             if trans_prefix + v not in df_clean.columns:
-                df_clean[trans_prefix + v] = panel.get_fod(v) if self.orthogonal else panel.get_first_difference(v)
+                if self.orthogonal:
+                    df_clean[trans_prefix + v] = layout.fod(
+                        df_clean[v].to_numpy(dtype=np.float64), complete
+                    )
+                else:
+                    df_clean[trans_prefix + v] = panel.get_first_difference(v)
             if 'D_' + v not in df_clean.columns:
                 df_clean['D_' + v] = panel.get_first_difference(v)
 
         columns = numeric_columns(df_clean)
-        layout = panel._layout
         Z_sys_full = instrument_matrix(
             layout, columns, self._gmm_styles, self._iv_styles,
             system=self.model_type == 'system', orthogonal=self.orthogonal,
