@@ -13,7 +13,8 @@ from dataclasses import dataclass
 import numpy as np
 import pandas as pd
 
-from .transforms import _fod_group, scatter_to_grid
+from ..kernels.transforms import diff_panel, fod_panel, lag_panel
+from .transforms import scatter_to_grid
 
 # Stata: xtabond2.mata:118-172 (panelsetup() and the per-unit calendar grid)
 
@@ -61,6 +62,19 @@ class Panel:
         keep = times < self.T_span
         return scatter_to_grid(values[rows][keep], times[keep], self.T_span)
 
+    def lag(self, values: np.ndarray, lags: int) -> np.ndarray:
+        """Every row's value ``lags >= 1`` periods earlier in its unit (NaN across a gap)."""
+        return lag_panel(np.ascontiguousarray(values, dtype=np.float64), self.offsets,
+                         self.time, int(lags))  # fmt: skip
+
+    def diff(self, values: np.ndarray) -> np.ndarray:
+        """First difference by calendar period (NaN when the previous period is absent)."""
+        return diff_panel(np.ascontiguousarray(values, dtype=np.float64), self.offsets, self.time)
+
+    def fod_rows(self, values: np.ndarray) -> np.ndarray:
+        """Forward orthogonal deviations unit by unit, missing values handled casewise."""
+        return fod_panel(np.ascontiguousarray(values, dtype=np.float64), self.offsets)
+
     def fod(self, values: np.ndarray, complete: np.ndarray) -> np.ndarray:
         """Forward orthogonal deviations, over the ``complete`` rows only (NaN elsewhere).
 
@@ -69,11 +83,7 @@ class Panel:
         transformed equation anyway.
         """
         # Stata: xtabond2.mata:204,1399-1417
-        masked = np.where(complete, values, np.nan)
-        out = np.empty(len(values), dtype=np.float64)
-        for rows in self.units():
-            out[rows] = _fod_group(masked[rows])
-        return out
+        return self.fod_rows(np.where(complete, values, np.nan))
 
     def diff_grid(self, values: np.ndarray, rows: slice) -> np.ndarray:
         """First difference row to row of one unit, on the calendar grid.

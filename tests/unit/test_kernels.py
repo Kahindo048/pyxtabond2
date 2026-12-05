@@ -13,10 +13,13 @@ import sys
 import numpy as np
 import pytest
 
+from pyxtabond2.data.transforms import _diff_group, _fod_group, _lag_group
 from pyxtabond2.kernels import instruments as k
 from pyxtabond2.kernels import sweep as ksweep
+from pyxtabond2.kernels import transforms as kt
 from pyxtabond2.kernels.reference import instruments as ref
 from pyxtabond2.kernels.reference import sweep as ref_sweep
+from pyxtabond2.kernels.reference import transforms as ref_t
 from pyxtabond2.kernels.reference.transforms import _fod_group_python
 from pyxtabond2.kernels.transforms import _fod_group_numba
 
@@ -37,6 +40,53 @@ def test_fod(T: int, p: float) -> None:
     for _ in range(5):
         x = grid(T, p)
         np.testing.assert_allclose(_fod_group_numba(x), _fod_group_python(x), rtol=1e-14, atol=0)
+
+
+def gappy_panel(n_units: int, T: int, p_gap: float, p_missing: float) -> tuple[np.ndarray, ...]:
+    """Values, offsets and periods of an unbalanced panel with gaps and missing values."""
+    sizes, times = [], []
+    for _ in range(n_units):
+        t = np.flatnonzero(RNG.random(T) >= p_gap)
+        sizes.append(len(t))
+        times.append(t)
+    offsets = np.concatenate([[0], np.cumsum(sizes)]).astype(np.int64)
+    time = np.concatenate(times).astype(np.int64)
+    vals = RNG.normal(size=len(time))
+    vals[RNG.random(len(time)) < p_missing] = np.nan
+    return vals, offsets, time
+
+
+PANELS = [(n, T, g, p) for n in (1, 7) for T in (1, 2, 9) for g in (0.0, 0.3) for p in (0.0, 0.2)]
+
+
+@pytest.mark.parametrize(("n", "T", "p_gap", "p"), PANELS)
+def test_panel_transforms(n: int, T: int, p_gap: float, p: float) -> None:
+    vals, offsets, time = gappy_panel(n, T, p_gap, p)
+    for lags in (1, 2, 3):
+        np.testing.assert_array_equal(
+            kt.lag_panel(vals, offsets, time, lags),
+            ref_t.lag_panel_python(vals, offsets, time, lags),
+        )
+    np.testing.assert_array_equal(
+        kt.diff_panel(vals, offsets, time), ref_t.diff_panel_python(vals, offsets, time)
+    )
+    np.testing.assert_allclose(
+        kt.fod_panel(vals, offsets), ref_t.fod_panel_python(vals, offsets), rtol=1e-12, atol=1e-13
+    )
+
+
+@pytest.mark.parametrize(("n", "T", "p_gap", "p"), PANELS)
+def test_panel_transforms_bits_as_per_unit(n: int, T: int, p_gap: float, p: float) -> None:
+    """Whole-panel kernels give, bit for bit, the per-unit functions of 0.0.4."""
+    vals, offsets, time = gappy_panel(n, T, p_gap, p)
+    units = [slice(offsets[g], offsets[g + 1]) for g in range(n)]
+    for lags in (1, 2):
+        per_unit = np.concatenate([_lag_group(vals[u], time[u], lags) for u in units])
+        np.testing.assert_array_equal(kt.lag_panel(vals, offsets, time, lags), per_unit)
+    per_unit = np.concatenate([_diff_group(vals[u], time[u]) for u in units])
+    np.testing.assert_array_equal(kt.diff_panel(vals, offsets, time), per_unit)
+    per_unit = np.concatenate([_fod_group(vals[u]) for u in units])
+    np.testing.assert_array_equal(kt.fod_panel(vals, offsets), per_unit)
 
 
 @pytest.mark.parametrize(("T", "p"), CASES)

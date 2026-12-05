@@ -28,3 +28,32 @@ def _fod_group_python(vals: np.ndarray) -> np.ndarray:
             c_t = np.sqrt(T_it / (T_it + 1.0))
             fod_vals[i] = c_t * (vals[i] - np.mean(valid_future))
     return fod_vals
+
+
+def lag_panel_python(
+    vals: np.ndarray, offsets: np.ndarray, time: np.ndarray, lags: int
+) -> np.ndarray:
+    """Do the same as :func:`pyxtabond2.kernels.transforms.lag_panel` (search per row)."""
+    out = np.full(len(vals), np.nan, dtype=np.float64)
+    for g in range(len(offsets) - 1):
+        start, end = int(offsets[g]), int(offsets[g + 1])
+        t = time[start:end]
+        for i in range(start, end):
+            hit = np.flatnonzero(t == time[i] - lags)
+            if hit.size:
+                out[i] = vals[start + hit[0]]
+    return out
+
+
+def diff_panel_python(vals: np.ndarray, offsets: np.ndarray, time: np.ndarray) -> np.ndarray:
+    """Do the same as :func:`pyxtabond2.kernels.transforms.diff_panel`."""
+    return vals - lag_panel_python(vals, offsets, time, 1)
+
+
+def fod_panel_python(vals: np.ndarray, offsets: np.ndarray) -> np.ndarray:
+    """Do the same as :func:`pyxtabond2.kernels.transforms.fod_panel` (to rounding)."""
+    out = np.empty(len(vals), dtype=np.float64)
+    for g in range(len(offsets) - 1):
+        start, end = int(offsets[g]), int(offsets[g + 1])
+        out[start:end] = _fod_group_python(vals[start:end])
+    return out

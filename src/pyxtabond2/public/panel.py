@@ -13,7 +13,7 @@ import numpy as np
 from .._errors import warn_user
 from ..data.checks import check_integer_periods, check_panel_columns, repeated_periods
 from ..data.panel import Panel
-from ..data.transforms import _diff_group, _fod_group, _lag_group
+from ..data.transforms import _diff_group, _fod_group, _lag_group  # noqa: F401 (0.0.4 paths)
 from ..data.transforms import scatter_to_grid  # noqa: F401  (re-exported, 0.0.4 path)
 
 
@@ -188,6 +188,11 @@ class PanelData:
             out[sl] = func(vals[sl], self._time_offsets[sl])
         return pd.Series(out, index=self.data.index, dtype=float)
 
+    def _whole_panel(self, var_name: str, transform) -> pd.Series:
+        """One pass over every unit through a ``Panel`` method (rows sorted by unit and time)."""
+        vals = self.data[var_name].to_numpy(dtype=np.float64, copy=False)
+        return pd.Series(transform(vals), index=self.data.index, dtype=float)
+
     def get_lag(self, var_name: str, lags: int = 1) -> pd.Series:
         """
         Generates the temporal lag of a variable within its group.
@@ -219,6 +224,9 @@ class PanelData:
         """
         if var_name not in self.data.columns:
             raise KeyError(f"The variable '{var_name}' does not exist in the panel.")
+        if lags >= 1:
+            return self._whole_panel(var_name, lambda v: self._layout.lag(v, lags))
+        # lags < 1 keeps 0.0.4's per-group path, behaviour included.
         return self._transform_per_group(var_name, lambda v, t: _lag_group(v, t, lags))
 
     def get_first_difference(self, var_name: str) -> pd.Series:
@@ -248,7 +256,7 @@ class PanelData:
         """
         if var_name not in self.data.columns:
             raise KeyError(f"The variable '{var_name}' does not exist in the panel.")
-        return self._transform_per_group(var_name, _diff_group)
+        return self._whole_panel(var_name, self._layout.diff)
 
     def get_fod(self, var_name: str) -> pd.Series:
         """
@@ -280,7 +288,5 @@ class PanelData:
         """
         if var_name not in self.data.columns:
             raise KeyError(f"The variable '{var_name}' does not exist in the panel.")
-        # _fod_group only counts how many future values remain, never their
-        # calendar spacing, so it needs no time-offset argument (see its
-        # docstring) -- ignore it here to keep _transform_per_group uniform.
-        return self._transform_per_group(var_name, lambda v, t: _fod_group(v))
+        # FOD only counts how many future values remain, never their calendar spacing.
+        return self._whole_panel(var_name, self._layout.fod_rows)
