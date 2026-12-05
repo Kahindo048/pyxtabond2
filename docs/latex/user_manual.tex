@@ -657,6 +657,16 @@ is tested with its coefficient's own test (robust when the model is); while
 one is not significant at \texttt{alpha}, the least significant one is
 removed.
 
+In a Monte Carlo of 1\,000 replications per design (AR(1), AR(2) and
+ARDL(1,1) processes, $N \in \{100, 500\}$, $T \in \{6, 10, 20\}$, nine
+candidates; \texttt{tools/montecarlo\_selection.py}, results in
+\texttt{docs/montecarlo/selection.md}), MMSC-BIC found the true orders in
+89--98\% of the replications once $N = 500$ or $T \ge 10$; MMSC-AIC kept too
+many lags about one time in three whatever the sample size; MMSC-HQIC and the
+sequential rule lay in between. With $N = 100$ and $T = 6$, MMSC-BIC often
+dropped a short lag that mattered (up to 38\%); in such small panels,
+MMSC-HQIC or the sequential rule is the safer choice.
+
 Each candidate is flagged when its AR(2) test rejects at \texttt{alpha}
 (serial correlation, often a missing lag), when its $J$ test rejects at
 \texttt{alpha}, or when it has more instruments than groups. Flags are shown
