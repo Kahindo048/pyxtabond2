@@ -341,7 +341,69 @@ def _build() -> tuple[Case, ...]:
             robust=True,
         ),
     ]
-    return tuple(cases)
+    return tuple(cases) + _edge_cases()
+
+
+def _edge_cases() -> tuple[Case, ...]:
+    """Limit cases of plan point H.1.2 (the unbalanced panels are the ``u_*`` and ``ab_*``)."""
+    one_period = {
+        "y": "Growth",
+        "x": ("L1_Growth", "Capital", "Labor"),
+        "groups": (
+            Group("gmm", ("Growth",), (2, None)),
+            Group("gmm", ("Capital",), (1, None)),
+            Group("iv", ("Labor",)),
+        ),
+    }
+    under = {
+        "y": "Growth",
+        "x": ("L1_Growth", "Capital", "Labor", "Wage"),
+        "gmm_vars": ("Growth",),
+        "iv_vars": ("Labor",),
+        "collapse": True,
+        "lag": (2, 2),
+    }
+    t3, ui, cl = "panel_t3", "under-identified: Stata stops with r(481)", "two clusters"
+    return (
+        # a single usable period in the differenced equation: no AR test can be computed
+        Case(tag="t3_d1", data=t3, **one_period),
+        Case(tag="t3_d2r", data=t3, twostep=True, robust=True, **one_period),
+        Case(tag="t3_s2r", data=t3, system=True, twostep=True, robust=True, **one_period),
+        # fewer instruments than regressors
+        Case(tag="ui_d1", data="panel", note=ui, **under),
+        Case(tag="ui_d2r", data="panel", twostep=True, robust=True, note=ui, **under),
+        # two clusters: S has rank 2, far below the number of instruments
+        Case(
+            tag="cl2_s1r",
+            data="panel",
+            system=True,
+            robust=True,
+            cluster="bloc_id",
+            note=cl,
+            **_PANEL,
+        ),
+        Case(
+            tag="cl2_s2rs",
+            data="panel",
+            system=True,
+            twostep=True,
+            robust=True,
+            small=True,
+            cluster="bloc_id",
+            note=cl,
+            **_PANEL,
+        ),
+        Case(
+            tag="cl2_d2rc",
+            data="panel",
+            twostep=True,
+            robust=True,
+            collapse=True,
+            cluster="bloc_id",
+            note=cl,
+            **_PANEL,
+        ),
+    )
 
 
 CASES: tuple[Case, ...] = _build()
@@ -393,6 +455,11 @@ real matrix pyx_ar()
 }
 end
 
+program define pyx_fail
+    args tag rc
+    mata: pyx_export("../out/`tag'_rc.csv", `rc')
+end
+
 program define pyx_save
     args tag
     mata: pyx_export("../out/`tag'_b.csv", st_matrix("e(b)")')
@@ -434,7 +501,9 @@ def render_do(cases: tuple[Case, ...] = CASES) -> str:
         lines += [
             f'di as txt _n "=== {c.tag} ==="',
             f"capture noisily {c.stata_command()}",
-            f'if _rc di as err "case {c.tag} failed: " _rc',
+            "local rc = _rc",
+            f"if `rc' di as err \"case {c.tag} failed: \" `rc'",
+            f"if `rc' pyx_fail {c.tag} `rc'",
             f"else pyx_save {c.tag}",
         ]
     lines.append("exit, clear")

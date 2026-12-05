@@ -6,11 +6,14 @@ time (``L{k}_{var}`` is the value at ``t - k`` of the same unit, missing when th
 absent), which is what Stata's ``L{k}.var`` gives on ``xtset`` data, so the do-files can use the
 operator while Python uses the column.
 
-* ``panel``: the bundled ``df_panel.csv`` (200 countries x 10 years), numeric ``country_id``
-  and a coarser ``region_id`` (20 regions of 10 countries) for ``cluster()``.
+* ``panel``: the bundled ``df_panel.csv`` (200 countries x 10 years), numeric ``country_id``,
+  a coarser ``region_id`` (20 regions of 10 countries) and a very coarse ``bloc_id`` (2 blocs of
+  100 countries) for ``cluster()``.
 * ``panel_unb``: the same panel without every seventh row (gaps inside and at the edges).
 * ``panel_gap`` and ``panel_late``: the panel without one interior row (country 1, year 5)
   or without the first row of country 1 (cases 7 and 8 of the former ``stata_validation/``).
+* ``panel_t3``: the first three years of the panel, so that the differenced equation has a
+  single usable period.
 * ``abdata``: Arellano and Bond (1991), from Stata's ``webuse abdata`` (unbalanced, 140 firms,
   7 to 9 years); written by ``stata/prepare.do``.
 * ``sim2000`` and ``sim10000``: simulated dynamic panels (N units x 10 years, seed fixed).
@@ -35,6 +38,7 @@ PANELS = {
     "panel_unb": ("country_id", "Year"),
     "panel_gap": ("country_id", "Year"),
     "panel_late": ("country_id", "Year"),
+    "panel_t3": ("country_id", "Year"),
     "abdata": ("id", "year"),
     "sim2000": ("id", "t"),
     "sim10000": ("id", "t"),
@@ -46,6 +50,7 @@ LAGS = {
     "panel_unb": {"Growth": (1,)},
     "panel_gap": {"Growth": (1,)},
     "panel_late": {"Growth": (1,)},
+    "panel_t3": {"Growth": (1,)},
     "abdata": {"n": (1, 2), "w": (1,), "k": (1, 2), "ys": (1, 2)},
     "sim2000": {"y": (1,)},
     "sim10000": {"y": (1,)},
@@ -76,6 +81,7 @@ def _panel() -> pd.DataFrame:
     countries = sorted(df["Country"].unique())
     df["country_id"] = df["Country"].map({c: i + 1 for i, c in enumerate(countries)})
     df["region_id"] = df["Country"].map({c: i // 10 + 1 for i, c in enumerate(countries)})
+    df["bloc_id"] = df["Country"].map({c: i // 100 + 1 for i, c in enumerate(countries)})
     return df
 
 
@@ -133,6 +139,7 @@ _BUILDERS = {
     "panel_unb": _panel_unb,
     "panel_gap": lambda: _panel_without(1, 5),
     "panel_late": lambda: _panel_without(1, 0),
+    "panel_t3": lambda: _panel()[lambda d: d["Year"] <= 2].reset_index(drop=True),
     "abdata": _abdata,
     "sim2000": lambda: simulate(2000),
     "sim10000": lambda: simulate(10000),
@@ -152,7 +159,9 @@ def load(name: str) -> pd.DataFrame:
     return add_lags(_BUILDERS[name](), name)
 
 
-STATA_FILES = ("panel", "panel_unb", "panel_gap", "panel_late", "sim2000", "sim10000")
+STATA_FILES = (
+    "panel", "panel_unb", "panel_gap", "panel_late", "panel_t3", "sim2000", "sim10000",
+)  # fmt: skip
 
 
 def write_all(names: tuple[str, ...] = STATA_FILES) -> None:

@@ -16,16 +16,25 @@ later complete periods only), ``groups-diffsargan`` (one test per gmm()/iv() opt
 levels instruments, over Mata's column windows: an uncollapsed system gmm() option budgets one
 column per variable more than it writes, which shifts the windows of the options after it).
 
-No deviation is known any more; the structure stays for the next comparisons.
+Found on 5 December 2026 by the limit cases of H.1.2 (two clusters, far fewer than the
+instruments): ``singular-V``, still open.
 
 ``FAMILIES`` explains each family once; ``KNOWN`` maps each case to its family.
 """
 
 from __future__ import annotations
 
-FAMILIES: dict[str, str] = {}
+FAMILIES: dict[str, str] = {
+    "singular-V": (
+        "Mata inverts X'Z A Z'X and the Wald test's V with invsym, which zeroes the pivots of a "
+        "singular or indefinite matrix (coefficients reported as omitted, Wald b' invsym(V) b, "
+        "difference-in-Hansen df net of diag0cnt(V2)); the package uses pinv"
+    ),
+}
 
-_BY_FAMILY: dict[str, tuple[str, ...]] = {}
+_BY_FAMILY: dict[str, tuple[str, ...]] = {
+    "singular-V": ("cl2_s1r", "cl2_s2rs", "cl2_d2rc"),
+}
 
 KNOWN: dict[str, str] = {
     tag: f"{family}: {FAMILIES[family]}" for family, tags in _BY_FAMILY.items() for tag in tags

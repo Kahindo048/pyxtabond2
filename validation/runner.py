@@ -42,8 +42,17 @@ def covariance(res: Any, case: Case) -> np.ndarray:
 
 
 def python_outputs(case: Case) -> dict[str, np.ndarray]:
-    """The Python results of ``case`` under the names of the Stata exports."""
-    res = fit_case(case)
+    """The Python results of ``case`` under the names of the Stata exports.
+
+    A model Stata refuses gives ``{"rc": [[code]]}``, as ``pyx_fail`` exports it: an
+    under-identified model is Stata's ``r(481)``.
+    """
+    from pyxtabond2._errors import IdentificationError
+
+    try:
+        res = fit_case(case)
+    except IdentificationError:
+        return {"rc": np.array([[481.0]])}
     eng, diag = res.engine, res.diag
     n_obs = int(np.sum(eng.is_level)) if case.system else int(eng.n_obs)
     wald = diag["wald"]
