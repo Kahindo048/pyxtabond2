@@ -4,7 +4,7 @@ of GMM estimation output.
 """
 
 import numpy as np
-import scipy.stats as stats
+from ..estimation.distributions import norm_cdf, norm_ppf, t_cdf, t_ppf
 from datetime import datetime
 
 from ..reporting.latex import _escape_latex  # noqa: F401 (0.0.4 path pyxtabond2.results._escape_latex)
@@ -48,11 +48,11 @@ class PyXtabond2Results:
             is_robust_or_2step = (step_name == "two-step") or hasattr(engine, 'V2_robust')
             self.df_resid = (engine.N_clusters - 1) if is_robust_or_2step else (engine.n_obs - engine.k_vars)
 
-            self.p_values = 2.0 * (1.0 - stats.t.cdf(np.abs(self.t_stats), self.df_resid))
-            self.ci_crit = stats.t.ppf(0.975, self.df_resid)
+            self.p_values = 2.0 * (1.0 - t_cdf(np.abs(self.t_stats), self.df_resid))
+            self.ci_crit = t_ppf(0.975, self.df_resid)
         else:
-            self.p_values = 2.0 * (1.0 - stats.norm.cdf(np.abs(self.t_stats)))
-            self.ci_crit = stats.norm.ppf(0.975)
+            self.p_values = 2.0 * (1.0 - norm_cdf(np.abs(self.t_stats)))
+            self.ci_crit = norm_ppf(0.975)
 
         self.ci_lower = self.beta - self.ci_crit * self.se
         self.ci_upper = self.beta + self.ci_crit * self.se

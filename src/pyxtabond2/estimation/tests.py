@@ -12,16 +12,16 @@ from dataclasses import dataclass
 
 import numpy as np
 import scipy.linalg
-import scipy.stats as stats
 
 from .._containers import Diagnostics, GMMFit
 from ..core.hmatrix import _build_H_diff, _xform_matrix
 from ..core.partition import Partition
+from .distributions import chi2_cdf, f_cdf, norm_cdf
 
 
 def chi2_p(stat: float, df: int) -> float:
     """Upper-tail chi-squared p-value, NaN without degrees of freedom."""
-    return 1.0 - stats.chi2.cdf(stat, df) if df > 0 else np.nan
+    return 1.0 - chi2_cdf(stat, df) if df > 0 else np.nan
 
 
 def j_statistic(e: np.ndarray, Z: np.ndarray, W: np.ndarray) -> np.float64:
@@ -85,8 +85,8 @@ def wald_test(
     if small:
         f_stat = wald_stat / k_indep
         df_resid = n_clusters - (1 if is_const else 0) if robust_or_twostep else X.shape[0] - k_vars
-        return f_stat, k_indep, 1.0 - stats.f.cdf(f_stat, k_indep, df_resid), "F"
-    return wald_stat, k_indep, 1.0 - stats.chi2.cdf(wald_stat, k_indep), "chi2"
+        return f_stat, k_indep, 1.0 - f_cdf(f_stat, k_indep, df_resid), "F"
+    return wald_stat, k_indep, 1.0 - chi2_cdf(wald_stat, k_indep), "chi2"
 
 
 def fit_wald(fit: GMMFit, *, small: bool) -> tuple[float, int, float, str]:
@@ -249,7 +249,7 @@ def ar_test(inp: ARInputs, lag: int) -> tuple[float, float]:
     if d[0, 0] <= 0:
         return np.nan, np.nan
     ar_stat = acc.ew / np.sqrt(d[0, 0])
-    return ar_stat, 2.0 * stats.norm.cdf(-np.abs(ar_stat))
+    return ar_stat, 2.0 * norm_cdf(-np.abs(ar_stat))
 
 
 class _ARSums:
