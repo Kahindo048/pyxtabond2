@@ -3,17 +3,28 @@
 #
 # Usage, from the project root:
 #   python -m validation.bench_cases do          # once: datasets and do-files
-#   powershell -File tools\paired_bench.ps1 [-Reps 5] [-Keys N1000_T10_nc_2r,...] [-Stage F]
+#   powershell -File tools\paired_bench.ps1 [-Reps 5] [-Stage F]
+#   & .\tools\paired_bench.ps1 -Keys N1000_T10_nc_2r,N5000_T10_c_2r   # some keys, from a
+#                                     # PowerShell prompt (with -File the list is one string)
 #   python -m validation.bench_cases paired [--stage F]   # medians and Stata / Python ratio
 #
 # The keys must be among validation.bench_cases.PAIRED, or PAIRED_F with -Stage F (a do-file
-# exists for each). With -Stage, the runs go to validation\out\bench_paired_<stage>.csv.
+# exists for each); by default, all of them. With -Stage, the runs go to
+# validation\out\bench_paired_<stage>.csv.
 param(
     [int]$Reps = 5,
-    [string[]]$Keys = @("N1000_T10_nc_2r", "N5000_T10_c_2r", "N10000_T10_c_2r"),
+    [string[]]$Keys = @(),
     [string]$Stage = ""
 )
 $ErrorActionPreference = "Stop"
+if ($Keys.Count -eq 0) {
+    $Keys = if ($Stage -eq "F") {
+        @("N200_T10_c_2r", "N1000_T10_nc_2r", "N5000_T10_c_2r", "N10000_T10_c_2r",
+          "N5000_T20_nc_2r", "N10000_T20_nc_2r", "N10000_T20_c_2r")  # PAIRED_F
+    } else {
+        @("N1000_T10_nc_2r", "N5000_T10_c_2r", "N10000_T10_c_2r")  # PAIRED
+    }
+}
 $root = Split-Path $PSScriptRoot -Parent
 $python = Join-Path $root ".venv\Scripts\python.exe"
 $suffix = if ($Stage) { "_$Stage" } else { "" }

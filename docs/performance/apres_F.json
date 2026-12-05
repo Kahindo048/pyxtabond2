@@ -1,0 +1,902 @@
+{
+ "meta": {
+  "date": "2026-12-05",
+  "machine": "Intel64 Family 6 Model 142 Stepping 10, GenuineIntel, 8 fils",
+  "stata": "Stata 17 MP (processors: 1 / machine: 8)",
+  "xtabond2": "xtabond2 3.7.2 9 February 2025",
+  "python": "3.12.10",
+  "numpy": "2.5.5"
+ },
+ "stage": "F",
+ "rows": {
+  "N200_T10_nc_1": {
+   "n": 200,
+   "t": 10,
+   "collapse": false,
+   "twostep": false,
+   "stata": {
+    "median": 0.06,
+    "min": 0.057,
+    "max": 0.06
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.017928300076164305,
+    "min": 0.017572200042195618,
+    "max": 0.018168300040997565
+   },
+   "python_passes": 1,
+   "python_peak_memory": 164462592.0,
+   "speedup": 3.3466641982287024,
+   "speedup_range": [
+    3.1373325997136225,
+    3.4144842339561197
+   ]
+  },
+  "N200_T10_nc_2r": {
+   "n": 200,
+   "t": 10,
+   "collapse": false,
+   "twostep": true,
+   "stata": {
+    "median": 0.097,
+    "min": 0.096,
+    "max": 0.1
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.03499680000822991,
+    "min": 0.034572500037029386,
+    "max": 0.03742130007594824
+   },
+   "python_passes": 1,
+   "python_peak_memory": 163745792.0,
+   "speedup": 2.7716819817008784,
+   "speedup_range": [
+    2.5653838804414497,
+    2.892472337635217
+   ]
+  },
+  "N200_T10_c_1": {
+   "n": 200,
+   "t": 10,
+   "collapse": true,
+   "twostep": false,
+   "stata": {
+    "median": 0.033,
+    "min": 0.032,
+    "max": 0.033
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.013341300073079765,
+    "min": 0.01323819998651743,
+    "max": 0.014320999966003
+   },
+   "python_passes": 1,
+   "python_peak_memory": 163655680.0,
+   "speedup": 2.4735220570136036,
+   "speedup_range": [
+    2.234480837648603,
+    2.492786030850808
+   ]
+  },
+  "N200_T10_c_2r": {
+   "n": 200,
+   "t": 10,
+   "collapse": true,
+   "twostep": true,
+   "stata": {
+    "median": 0.036,
+    "min": 0.035,
+    "max": 0.038
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.017653799965046346,
+    "min": 0.016428599948994815,
+    "max": 0.01980750006623566
+   },
+   "python_passes": 1,
+   "python_peak_memory": 163758080.0,
+   "speedup": 2.039221021608845,
+   "speedup_range": [
+    1.767007440765422,
+    2.313039462764752
+   ]
+  },
+  "N200_T20_nc_1": {
+   "n": 200,
+   "t": 20,
+   "collapse": false,
+   "twostep": false,
+   "stata": {
+    "median": 0.751,
+    "min": 0.625,
+    "max": 0.772
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.22119850001763552,
+    "min": 0.15713210008107126,
+    "max": 0.49761590000707656
+   },
+   "python_passes": 1,
+   "python_peak_memory": 227704832.0,
+   "speedup": 3.395140563521565,
+   "speedup_range": [
+    1.2559888058060684,
+    4.913063591727545
+   ]
+  },
+  "N200_T20_nc_2r": {
+   "n": 200,
+   "t": 20,
+   "collapse": false,
+   "twostep": true,
+   "stata": {
+    "median": 1.999,
+    "min": 1.668,
+    "max": 2.92
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.157934199902229,
+    "min": 0.15733850002288818,
+    "max": 0.19084689998999238
+   },
+   "python_passes": 1,
+   "python_peak_memory": 230645760.0,
+   "speedup": 12.657169892509058,
+   "speedup_range": [
+    8.739990013395378,
+    18.558712581950537
+   ]
+  },
+  "N200_T20_c_1": {
+   "n": 200,
+   "t": 20,
+   "collapse": true,
+   "twostep": false,
+   "stata": {
+    "median": 0.12,
+    "min": 0.115,
+    "max": 0.152
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.019987400039099157,
+    "min": 0.019882099935784936,
+    "max": 0.02006829995661974
+   },
+   "python_passes": 1,
+   "python_peak_memory": 165388288.0,
+   "speedup": 6.003782371156687,
+   "speedup_range": [
+    5.730430591957843,
+    7.645067698629848
+   ]
+  },
+  "N200_T20_c_2r": {
+   "n": 200,
+   "t": 20,
+   "collapse": true,
+   "twostep": true,
+   "stata": {
+    "median": 0.207,
+    "min": 0.189,
+    "max": 0.249
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.023775800014846027,
+    "min": 0.022742099943570793,
+    "max": 0.024231299990788102
+   },
+   "python_passes": 1,
+   "python_peak_memory": 165294080.0,
+   "speedup": 8.706331642710047,
+   "speedup_range": [
+    7.79982914956487,
+    10.948856992882597
+   ]
+  },
+  "N1000_T10_nc_1": {
+   "n": 1000,
+   "t": 10,
+   "collapse": false,
+   "twostep": false,
+   "stata": {
+    "median": 0.477,
+    "min": 0.414,
+    "max": 0.508
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.04716499999631196,
+    "min": 0.042467899969778955,
+    "max": 0.09343260002788156
+   },
+   "python_passes": 1,
+   "python_peak_memory": 191520768.0,
+   "speedup": 10.113431570810954,
+   "speedup_range": [
+    4.431001597691349,
+    11.96197599508107
+   ]
+  },
+  "N1000_T10_nc_2r": {
+   "n": 1000,
+   "t": 10,
+   "collapse": false,
+   "twostep": true,
+   "stata": {
+    "median": 0.916,
+    "min": 0.735,
+    "max": 1.158
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.05573990009725094,
+    "min": 0.05192729993723333,
+    "max": 0.09759259992279112
+   },
+   "python_passes": 1,
+   "python_peak_memory": 191983616.0,
+   "speedup": 16.43347042965326,
+   "speedup_range": [
+    7.531308732234656,
+    22.30040848262325
+   ]
+  },
+  "N1000_T10_c_1": {
+   "n": 1000,
+   "t": 10,
+   "collapse": true,
+   "twostep": false,
+   "stata": {
+    "median": 0.168,
+    "min": 0.136,
+    "max": 0.261
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.024205800029449165,
+    "min": 0.023854600032791495,
+    "max": 0.032629799912683666
+   },
+   "python_passes": 1,
+   "python_peak_memory": 170278912.0,
+   "speedup": 6.940485329780818,
+   "speedup_range": [
+    4.167969168181595,
+    10.94128594238507
+   ]
+  },
+  "N1000_T10_c_2r": {
+   "n": 1000,
+   "t": 10,
+   "collapse": true,
+   "twostep": true,
+   "stata": {
+    "median": 0.158,
+    "min": 0.155,
+    "max": 0.162
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.02925270004197955,
+    "min": 0.026167599949985743,
+    "max": 0.03283959999680519
+   },
+   "python_passes": 1,
+   "python_peak_memory": 170614784.0,
+   "speedup": 5.401210820651071,
+   "speedup_range": [
+    4.71991132702832,
+    6.190861993825623
+   ]
+  },
+  "N1000_T20_nc_1": {
+   "n": 1000,
+   "t": 20,
+   "collapse": false,
+   "twostep": false,
+   "stata": {
+    "median": 2.724,
+    "min": 2.537,
+    "max": 2.987
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.32986800000071526,
+    "min": 0.2860594999510795,
+    "max": 0.840783299994655
+   },
+   "python_passes": 1,
+   "python_peak_memory": 431452160.0,
+   "speedup": 8.257848593965143,
+   "speedup_range": [
+    3.017424347053668,
+    10.441883595933092
+   ]
+  },
+  "N1000_T20_nc_2r": {
+   "n": 1000,
+   "t": 20,
+   "collapse": false,
+   "twostep": true,
+   "stata": {
+    "median": 6.428,
+    "min": 6.38,
+    "max": 6.616
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.6470397999510169,
+    "min": 0.47491750004701316,
+    "max": 0.7383435000665486
+   },
+   "python_passes": 1,
+   "python_peak_memory": 433483776.0,
+   "speedup": 9.934473892466308,
+   "speedup_range": [
+    8.640964536729795,
+    13.930840618307531
+   ]
+  },
+  "N1000_T20_c_1": {
+   "n": 1000,
+   "t": 20,
+   "collapse": true,
+   "twostep": false,
+   "stata": {
+    "median": 0.327,
+    "min": 0.325,
+    "max": 0.335
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.05461449990980327,
+    "min": 0.05212570005096495,
+    "max": 0.05585619993507862
+   },
+   "python_passes": 1,
+   "python_peak_memory": 204525568.0,
+   "speedup": 5.987420932903273,
+   "speedup_range": [
+    5.818512544314613,
+    6.426772200132754
+   ]
+  },
+  "N1000_T20_c_2r": {
+   "n": 1000,
+   "t": 20,
+   "collapse": true,
+   "twostep": true,
+   "stata": {
+    "median": 0.397,
+    "min": 0.395,
+    "max": 0.402
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.0696231999900192,
+    "min": 0.06637979997321963,
+    "max": 0.07066559989470989
+   },
+   "python_passes": 1,
+   "python_peak_memory": 204591104.0,
+   "speedup": 5.702122281896146,
+   "speedup_range": [
+    5.589707022774036,
+    6.056059225279129
+   ]
+  },
+  "N5000_T10_nc_1": {
+   "n": 5000,
+   "t": 10,
+   "collapse": false,
+   "twostep": false,
+   "stata": {
+    "median": 1.181,
+    "min": 1.171,
+    "max": 1.182
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.1428644999396056,
+    "min": 0.1382735000224784,
+    "max": 0.15417749993503094
+   },
+   "python_passes": 1,
+   "python_peak_memory": 329674752.0,
+   "speedup": 8.266574274919625,
+   "speedup_range": [
+    7.595141966197722,
+    8.548275698581785
+   ]
+  },
+  "N5000_T10_nc_2r": {
+   "n": 5000,
+   "t": 10,
+   "collapse": false,
+   "twostep": true,
+   "stata": {
+    "median": 2.318,
+    "min": 2.184,
+    "max": 2.371
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.2159708000253886,
+    "min": 0.2016225999686867,
+    "max": 0.43563419999554753
+   },
+   "python_passes": 1,
+   "python_peak_memory": 329568256.0,
+   "speedup": 10.732932413675858,
+   "speedup_range": [
+    5.013380492216456,
+    11.759594412373572
+   ]
+  },
+  "N5000_T10_c_1": {
+   "n": 5000,
+   "t": 10,
+   "collapse": true,
+   "twostep": false,
+   "stata": {
+    "median": 0.566,
+    "min": 0.563,
+    "max": 0.567
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.11176509992219508,
+    "min": 0.10262839996721596,
+    "max": 0.11621570005081594
+   },
+   "python_passes": 1,
+   "python_peak_memory": 228556800.0,
+   "speedup": 5.064192671898644,
+   "speedup_range": [
+    4.844440120859963,
+    5.524786513100904
+   ]
+  },
+  "N5000_T10_c_2r": {
+   "n": 5000,
+   "t": 10,
+   "collapse": true,
+   "twostep": true,
+   "stata": {
+    "median": 0.672,
+    "min": 0.668,
+    "max": 0.672
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.10739280004054308,
+    "min": 0.10679039999376982,
+    "max": 0.11467639997135848
+   },
+   "python_passes": 1,
+   "python_peak_memory": 227852288.0,
+   "speedup": 6.2574027285470315,
+   "speedup_range": [
+    5.825086941749474,
+    6.292700467824867
+   ]
+  },
+  "N5000_T20_nc_1": {
+   "n": 5000,
+   "t": 20,
+   "collapse": false,
+   "twostep": false,
+   "stata": {
+    "median": 15.04,
+    "min": 14.283,
+    "max": 15.611
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 1.0910724999848753,
+    "min": 1.0389117000158876,
+    "max": 1.9030271000228822
+   },
+   "python_passes": 1,
+   "python_peak_memory": 1446141952.0,
+   "speedup": 13.784601848372576,
+   "speedup_range": [
+    7.505410721596271,
+    15.026301080025634
+   ]
+  },
+  "N5000_T20_nc_2r": {
+   "n": 5000,
+   "t": 20,
+   "collapse": false,
+   "twostep": true,
+   "stata": {
+    "median": 37.818,
+    "min": 35.522,
+    "max": 38.782
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 1.2872468000277877,
+    "min": 1.2858385000145063,
+    "max": 1.8418043999699876
+   },
+   "python_passes": 1,
+   "python_peak_memory": 1446977536.0,
+   "speedup": 29.378981559079133,
+   "speedup_range": [
+    19.286521413771645,
+    30.160863902863753
+   ]
+  },
+  "N5000_T20_c_1": {
+   "n": 5000,
+   "t": 20,
+   "collapse": true,
+   "twostep": false,
+   "stata": {
+    "median": 2.527,
+    "min": 1.828,
+    "max": 2.785
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.3049283999716863,
+    "min": 0.29475010000169277,
+    "max": 0.35857230005785823
+   },
+   "python_passes": 1,
+   "python_peak_memory": 396234752.0,
+   "speedup": 8.287191354543037,
+   "speedup_range": [
+    5.097995577753884,
+    9.448682120833904
+   ]
+  },
+  "N5000_T20_c_2r": {
+   "n": 5000,
+   "t": 20,
+   "collapse": true,
+   "twostep": true,
+   "stata": {
+    "median": 2.541,
+    "min": 2.188,
+    "max": 2.733
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.3286630999064073,
+    "min": 0.30339989997446537,
+    "max": 0.34234360000118613
+   },
+   "python_passes": 1,
+   "python_peak_memory": 395845632.0,
+   "speedup": 7.731321224450189,
+   "speedup_range": [
+    6.391239678476301,
+    9.007913319121114
+   ]
+  },
+  "N10000_T10_nc_1": {
+   "n": 10000,
+   "t": 10,
+   "collapse": false,
+   "twostep": false,
+   "stata": {
+    "median": 2.92,
+    "min": 2.465,
+    "max": 3.252
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.33874569996260107,
+    "min": 0.3214992000721395,
+    "max": 0.38465999998152256
+   },
+   "python_passes": 1,
+   "python_peak_memory": 503902208.0,
+   "speedup": 8.620035620592025,
+   "speedup_range": [
+    6.408256642537326,
+    10.115110704071117
+   ]
+  },
+  "N10000_T10_nc_2r": {
+   "n": 10000,
+   "t": 10,
+   "collapse": false,
+   "twostep": true,
+   "stata": {
+    "median": 4.979,
+    "min": 4.684,
+    "max": 5.506
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.37650419992860407,
+    "min": 0.3615077000577003,
+    "max": 0.5958592999959365
+   },
+   "python_passes": 1,
+   "python_peak_memory": 499871744.0,
+   "speedup": 13.22428807153854,
+   "speedup_range": [
+    7.860916159287844,
+    15.230657601819233
+   ]
+  },
+  "N10000_T10_c_1": {
+   "n": 10000,
+   "t": 10,
+   "collapse": true,
+   "twostep": false,
+   "stata": {
+    "median": 1.179,
+    "min": 1.155,
+    "max": 1.19
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.19563440000638366,
+    "min": 0.18783120007719845,
+    "max": 0.223987799952738
+   },
+   "python_passes": 1,
+   "python_peak_memory": 299171840.0,
+   "speedup": 6.02654747816094,
+   "speedup_range": [
+    5.156530847857375,
+    6.335475679817363
+   ]
+  },
+  "N10000_T10_c_2r": {
+   "n": 10000,
+   "t": 10,
+   "collapse": true,
+   "twostep": true,
+   "stata": {
+    "median": 1.599,
+    "min": 1.455,
+    "max": 1.681
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.24952160008251667,
+    "min": 0.24192619998939335,
+    "max": 0.2718433999689296
+   },
+   "python_passes": 1,
+   "python_peak_memory": 298037248.0,
+   "speedup": 6.408262849673982,
+   "speedup_range": [
+    5.352346241131106,
+    6.94839996690602
+   ]
+  },
+  "N10000_T20_nc_1": {
+   "n": 10000,
+   "t": 20,
+   "collapse": false,
+   "twostep": false,
+   "stata": {
+    "median": 31.146,
+    "min": 27.551,
+    "max": 34.569
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 2.5049927999498323,
+    "min": 2.0753683999646455,
+    "max": 2.8275811999337748
+   },
+   "python_passes": 1,
+   "python_peak_memory": 2706440192.0,
+   "speedup": 12.433568671584112,
+   "speedup_range": [
+    9.743663595105694,
+    16.6568017517222
+   ]
+  },
+  "N10000_T20_nc_2r": {
+   "n": 10000,
+   "t": 20,
+   "collapse": false,
+   "twostep": true,
+   "stata": {
+    "median": 69.892,
+    "min": 65.7,
+    "max": 73.809
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 4.386245499947108,
+    "min": 2.6888652000343427,
+    "max": 4.652664400055073
+   },
+   "python_passes": 1,
+   "python_peak_memory": 2708193280.0,
+   "speedup": 15.934356615662026,
+   "speedup_range": [
+    14.120941110479045,
+    27.44986992990846
+   ]
+  },
+  "N10000_T20_c_1": {
+   "n": 10000,
+   "t": 20,
+   "collapse": true,
+   "twostep": false,
+   "stata": {
+    "median": 3.825,
+    "min": 3.491,
+    "max": 3.98
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.5924172999802977,
+    "min": 0.5628806999884546,
+    "max": 0.6997726999688894
+   },
+   "python_passes": 1,
+   "python_peak_memory": 630140928.0,
+   "speedup": 6.456597402079936,
+   "speedup_range": [
+    4.988762779907252,
+    7.070770058525075
+   ]
+  },
+  "N10000_T20_c_2r": {
+   "n": 10000,
+   "t": 20,
+   "collapse": true,
+   "twostep": true,
+   "stata": {
+    "median": 4.475,
+    "min": 4.447,
+    "max": 4.636
+   },
+   "python_status": "ok",
+   "python": {
+    "median": 0.6548715999815613,
+    "min": 0.645094700041227,
+    "max": 0.897557400050573
+   },
+   "python_passes": 1,
+   "python_peak_memory": 629243904.0,
+   "speedup": 6.833400624070427,
+   "speedup_range": [
+    4.9545577806493855,
+    7.186541758448365
+   ]
+  }
+ },
+ "paired": {
+  "N200_T10_c_2r": {
+   "stata": [
+    0.037,
+    0.038,
+    0.041,
+    0.041,
+    0.04
+   ],
+   "python": [
+    0.017457,
+    0.013918,
+    0.014376,
+    0.024621,
+    0.01388
+   ],
+   "speedup": 2.782415136338342
+  },
+  "N1000_T10_nc_2r": {
+   "stata": [
+    0.465,
+    0.445,
+    0.461,
+    0.516,
+    0.467
+   ],
+   "python": [
+    0.056394,
+    0.053388,
+    0.059843,
+    0.304572,
+    0.059468
+   ],
+   "speedup": 7.819331405125446
+  },
+  "N5000_T10_c_2r": {
+   "stata": [
+    0.69,
+    0.68,
+    0.736,
+    0.749,
+    0.797
+   ],
+   "python": [
+    0.09237,
+    0.099658,
+    0.098208,
+    0.156429,
+    0.109228
+   ],
+   "speedup": 7.38525758092677
+  },
+  "N10000_T10_c_2r": {
+   "stata": [
+    1.327,
+    1.61,
+    1.444,
+    1.533,
+    1.393
+   ],
+   "python": [
+    0.181301,
+    0.227265,
+    0.195514,
+    0.228986,
+    0.188293
+   ],
+   "speedup": 7.385660361917816
+  },
+  "N5000_T20_nc_2r": {
+   "stata": [
+    32.197,
+    36.2,
+    36.463,
+    35.999,
+    33.566
+   ],
+   "python": [
+    1.758368,
+    1.792696,
+    1.749683,
+    1.570558,
+    1.759185
+   ],
+   "speedup": 20.47296129137928
+  },
+  "N10000_T20_nc_2r": {
+   "stata": [
+    67.04,
+    71.002,
+    65.387,
+    66.368,
+    72.59
+   ],
+   "python": [
+    2.567645,
+    2.649976,
+    2.669387,
+    2.625622,
+    2.658256
+   ],
+   "speedup": 25.298342324609735
+  },
+  "N10000_T20_c_2r": {
+   "stata": [
+    4.013,
+    4.193,
+    4.031,
+    4.433,
+    4.279
+   ],
+   "python": [
+    0.575211,
+    0.704008,
+    1.256509,
+    0.656613,
+    0.714101
+   ],
+   "speedup": 5.955898228429223
+  }
+ }
+}
