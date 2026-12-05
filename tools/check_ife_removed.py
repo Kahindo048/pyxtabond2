@@ -37,6 +37,7 @@ ALLOWED_WORDS = {
     "proliferate",
     "refactor",
     "refactors",
+    "check_ife_removed",  # this tool's own name, run by the CI
 }
 
 _WORD = re.compile(r"\w*(?:" + PATTERN + r")\w*", re.IGNORECASE)

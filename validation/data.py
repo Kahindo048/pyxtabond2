@@ -139,6 +139,14 @@ _BUILDERS = {
 }
 
 
+#: Timing panels of plan point D.3.1, ``bench_{N}_{T}``: :func:`simulate` with N units, T years.
+BENCH = {f"bench_{n}_{t}": (n, t) for n in (200, 1000, 5000, 10000) for t in (10, 20)}
+for _name, (_n, _t) in BENCH.items():
+    PANELS[_name] = ("id", "t")
+    LAGS[_name] = {"y": (1,)}
+    _BUILDERS[_name] = lambda n=_n, t=_t: simulate(n, n_years=t)
+
+
 def load(name: str) -> pd.DataFrame:
     """The dataset ``name`` with its lagged columns, as both Python and Stata see it."""
     return add_lags(_BUILDERS[name](), name)
