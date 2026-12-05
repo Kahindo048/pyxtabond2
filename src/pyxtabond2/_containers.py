@@ -1,0 +1,102 @@
+"""Frozen result containers: no computation, no formatting.
+
+:class:`GMMFit` holds everything the estimation produced (the arrays actually used, the
+one-step and two-step estimates and the variances), enough to rebuild every attribute of the
+0.0.4 ``res.engine``; :class:`Diagnostics` holds the specification tests.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import numpy as np
+
+__all__ = ["Diagnostics", "GMMFit"]
+
+
+@dataclass(frozen=True)
+class GMMFit:
+    """A fitted GMM model.
+
+    ``y``, ``X``, ``Z`` and the row labels are those of the estimation sample (rows with a
+    missing value and all-zero instrument columns removed). ``units`` and ``clusters`` are
+    :class:`~pyxtabond2.core.partition.Partition` objects. The fields of a step that did not
+    run are ``None``; ``V1`` is scaled by ``sig2_v_1step`` in the non-robust one-step model.
+    ``V2_robust`` is the reported robust variance (one-step robust sandwich or two-step
+    Windmeijer, ``small`` applied), ``None`` for a non-robust model. ``beta`` and ``se`` are
+    the reported estimates (``None`` in a view built from a ``GMMEngine``).
+    """
+
+    y: np.ndarray
+    X: np.ndarray
+    Z: np.ndarray
+    group_ids: np.ndarray | None
+    is_level: np.ndarray | None
+    t_index: np.ndarray | None
+    cluster_ids: np.ndarray | None
+    y_lvl: list | None
+    X_lvl: list | None
+    T_span: int | None
+    units: Any
+    clusters: Any
+    z_rank: int
+    N_groups: int
+    N_clusters: int
+    W1: np.ndarray
+    V1: np.ndarray
+    beta1: np.ndarray
+    e1: np.ndarray
+    beta: np.ndarray | None = None
+    se: np.ndarray | None = None
+    W2: np.ndarray | None = None
+    V2: np.ndarray | None = None
+    beta2: np.ndarray | None = None
+    e2: np.ndarray | None = None
+    V2_robust: np.ndarray | None = None
+    sig2_v_1step: float | None = None
+    hansen_1step_robust: tuple[float, float] | None = None
+
+    @property
+    def n_obs(self) -> int:
+        """Rows of the estimation sample (both equations in system GMM)."""
+        return int(self.X.shape[0])
+
+    @property
+    def k_vars(self) -> int:
+        """Number of regressors."""
+        return int(self.X.shape[1])
+
+    @property
+    def n_instruments(self) -> int:
+        """Number of instrument columns used."""
+        return int(self.Z.shape[1])
+
+
+@dataclass(frozen=True)
+class Diagnostics:
+    """Specification tests: ``(statistic, p-value)`` pairs, AR(l) by order, Wald, Diff-in-Hansen.
+
+    ``wald`` is ``(statistic, df, p-value, 'chi2' or 'F')``; ``diff_sargan`` is ``None`` when the
+    tests were not run (``GMMEngine.get_diagnostics``).
+    """
+
+    df: int
+    sargan: tuple[float, float]
+    hansen: tuple[float, float]
+    ar: dict[int, tuple[float, float]]
+    wald: tuple[float, int, float, str]
+    diff_sargan: list[dict[str, Any]] | None = None
+
+    def as_dict(self) -> dict[str, Any]:
+        """Return the 0.0.4 ``res.diag`` dictionary (same keys, same order)."""
+        out: dict[str, Any] = {
+            "df": self.df,
+            "sargan": self.sargan,
+            "hansen": self.hansen,
+            "ar": self.ar,
+            "wald": self.wald,
+        }
+        if self.diff_sargan is not None:
+            out["diff_sargan"] = self.diff_sargan
+        return out

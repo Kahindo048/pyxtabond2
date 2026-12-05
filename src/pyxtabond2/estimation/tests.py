@@ -1,7 +1,8 @@
 """Specification tests: Sargan, Hansen, Wald, Arellano-Bond AR(l).
 
 Stateless: every input is passed explicitly. The arithmetic is that of 0.0.4's
-``GMMEngine.get_diagnostics`` and ``get_wald_test``, moved without change.
+``GMMEngine.get_diagnostics`` and ``get_wald_test``, moved without change;
+:func:`diagnose` runs them all on a :class:`~pyxtabond2._containers.GMMFit`.
 """
 
 from __future__ import annotations
@@ -12,9 +13,11 @@ import numpy as np
 import scipy.linalg
 import scipy.stats as stats
 
+from .._containers import Diagnostics, GMMFit
 from ..core.hmatrix import _build_H_diff, _xform_matrix
 from ..core.partition import Partition
 from ..data.transforms import scatter_to_grid
+from .variance import ar_variances, cluster_qc_factor, effective_obs
 
 
 def chi2_p(stat: float, df: int) -> float:
@@ -85,6 +88,119 @@ def wald_test(
         df_resid = n_clusters - (1 if is_const else 0) if robust_or_twostep else X.shape[0] - k_vars
         return f_stat, k_indep, 1.0 - stats.f.cdf(f_stat, k_indep, df_resid), "F"
     return wald_stat, k_indep, 1.0 - stats.chi2.cdf(wald_stat, k_indep), "chi2"
+
+
+def fit_wald(fit: GMMFit, *, small: bool) -> tuple[float, int, float, str]:
+    """Wald test of the reported estimates of ``fit`` (last step, reported variance)."""
+    # Stata: xtabond2.mata:568-584
+    beta = fit.beta2 if fit.beta2 is not None else fit.beta1
+    V = next(v for v in (fit.V2_robust, fit.V2, fit.V1) if v is not None)
+    return wald_test(
+        beta,
+        V,
+        fit.X,
+        fit.is_level,
+        small=small,
+        robust_or_twostep=fit.e2 is not None or fit.V2_robust is not None,
+        n_clusters=fit.N_clusters,
+    )
+
+
+def diagnose(
+    fit: GMMFit,
+    *,
+    small: bool,
+    h: int,
+    orthogonal: bool,
+    arlevels: bool,
+    artests: int,
+    diff_sargan: list | None = None,
+) -> Diagnostics:
+    """Sargan, Hansen, AR(1..artests) and Wald tests of a fitted model.
+
+    Hansen is NaN without a second step (the one-step robust Hansen is ``fit.hansen_1step_robust``,
+    read by the results as in 0.0.4).
+    """
+    # Stata: xtabond2.mata:415-426,525,568-584,1098-1169
+    df_tests = fit.n_instruments - fit.k_vars
+    is_level = fit.is_level if fit.is_level is not None else np.zeros(fit.n_obs, dtype=bool)
+
+    hansen_stat: float
+    sargan_stat: float
+    if fit.e2 is not None:
+        assert fit.W2 is not None
+        hansen_stat = j_statistic(fit.e2, fit.Z, fit.W2)
+        hansen_p = chi2_p(hansen_stat, df_tests)
+    else:
+        hansen_stat, hansen_p = np.nan, np.nan
+
+    sig2 = sargan_sigma2(fit.e1, is_level, h, orthogonal)
+    if sig2 is not None:
+        sargan_stat = j_statistic(fit.e1, fit.Z, fit.W1) / sig2
+        sargan_p = chi2_p(sargan_stat, df_tests)
+    else:
+        sargan_stat, sargan_p = np.nan, np.nan
+
+    inputs = _ar_inputs(fit, is_level, small=small, h=h, orthogonal=orthogonal, arlevels=arlevels)
+    ar = {lag: ar_test(inputs, lag) for lag in range(1, artests + 1)}
+    return Diagnostics(
+        df=df_tests,
+        sargan=(sargan_stat, sargan_p),
+        hansen=(hansen_stat, hansen_p),
+        ar=ar,
+        wald=fit_wald(fit, small=small),
+        diff_sargan=diff_sargan,
+    )
+
+
+def _ar_inputs(
+    fit: GMMFit, is_level: np.ndarray, *, small: bool, h: int, orthogonal: bool, arlevels: bool
+) -> ARInputs:
+    """State of the fitted model that the AR(l) tests read."""
+    two_step_done = fit.beta2 is not None
+    has_robust = fit.V2_robust is not None
+    nonrobust_onestep = not two_step_done and not has_robust
+    sig2 = 1.0
+    if nonrobust_onestep and fit.sig2_v_1step is not None:
+        sig2 = fit.sig2_v_1step
+    V_final = fit.V2 if fit.V2 is not None else fit.V1
+    V, V_robust = ar_variances(
+        V_final,
+        fit.V2_robust if fit.V2_robust is not None else V_final,
+        small=small,
+        nonrobust_onestep=nonrobust_onestep,
+        two_step=two_step_done,
+        has_robust=has_robust,
+        orthogonal=orthogonal,
+        n_obs_eff=effective_obs(fit.is_level, fit.n_obs),
+        k_vars=fit.k_vars,
+        qc_cluster=(
+            cluster_qc_factor(fit.N_clusters, fit.cluster_ids, fit.group_ids) if small else 1.0
+        ),
+    )
+    W_final = fit.W2 if fit.W2 is not None else fit.W1
+    W = fit.W1 / sig2 if nonrobust_onestep else W_final
+    assert fit.T_span is not None, "the AR tests need T_span"
+    return ARInputs(
+        e=fit.e2 if fit.e2 is not None else fit.e1,
+        X=fit.X,
+        Z=fit.Z,
+        is_level=is_level,
+        t_index=fit.t_index,
+        T_span=fit.T_span,
+        units=fit.units,
+        h=h,
+        orthogonal=orthogonal,
+        arlevels=arlevels,
+        nonrobust_onestep=nonrobust_onestep,
+        sig2=sig2,
+        W=W,
+        V=V,
+        V_robust=V_robust,
+        beta=fit.beta2 if fit.beta2 is not None else fit.beta1,
+        y_lvl=fit.y_lvl,
+        X_lvl=fit.X_lvl,
+    )
 
 
 @dataclass(frozen=True)

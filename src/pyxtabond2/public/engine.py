@@ -10,18 +10,22 @@ The 0.0.4 class is kept as a façade with the same attributes; the computations 
 
 from __future__ import annotations
 
-from typing import Any
-
 import numpy as np
 
+from .._containers import GMMFit
+from .._errors import SpecificationError
 from ..estimation import tests as spec_tests
-from ..estimation.fit import Partition, gmm_solve, initial_weight, partition_of, two_step
-from ..estimation.variance import (
-    ar_variances,
-    cluster_qc_factor,
-    effective_obs,
-    same_partition,
+from ..estimation.fit import (
+    Partition,
+    check_identification,
+    drop_zero_columns,
+    gmm_solve,
+    initial_weight,
+    partition_of,
+    two_step,
+    usable_rows,
 )
+from ..estimation.variance import cluster_qc_factor, effective_obs, same_partition
 
 
 class GMMEngine:
@@ -82,11 +86,13 @@ class GMMEngine:
         cluster_ids: np.ndarray | None = None,
     ) -> None:
         if h not in (1, 2, 3):
-            raise ValueError(f"h({h}) invalid: must be 1, 2, or 3.")
+            raise SpecificationError(f"h({h}) invalid: must be 1, 2, or 3.")
         if artests < 1:
-            raise ValueError(f"artests({artests}) invalid: must be >= 1.")
+            raise SpecificationError(f"artests({artests}) invalid: must be >= 1.")
         if arlevels and not (is_level is not None and np.any(is_level)):
-            raise ValueError("arlevels is only valid for System GMM (invalid for Difference GMM).")
+            raise SpecificationError(
+                "arlevels is only valid for System GMM (invalid for Difference GMM)."
+            )
 
         self.small = small
         self.orthogonal = orthogonal
@@ -97,7 +103,7 @@ class GMMEngine:
         self.y_lvl = y_lvl
         self.X_lvl = X_lvl
 
-        valid_rows = ~np.isnan(y).flatten() & ~np.isnan(X).any(axis=1) & ~np.isnan(Z).any(axis=1)
+        valid_rows = usable_rows(y, X, Z)
 
         self.y = y[valid_rows]
         self.X = X[valid_rows]
@@ -114,26 +120,10 @@ class GMMEngine:
             cluster_ids = cluster_ids[valid_rows]
         self.cluster_ids = cluster_ids
 
-        non_zero_cols = ~np.all(self.Z == 0, axis=0)
-        if np.any(~non_zero_cols):
-            self.Z = self.Z[:, non_zero_cols]
-
+        self.Z = drop_zero_columns(self.Z)
         self.n_obs, self.k_vars = self.X.shape
         self.n_instruments = self.Z.shape[1]
-
-        if check_rank:
-            # rank(Z) == rank(Z'Z), far cheaper through the (n_instruments x n_instruments)
-            # Gram matrix when n_obs >> n_instruments; hermitian=True uses eigh. The two
-            # computations disagree only for smallest singular values around 1e-7 to 1e-11,
-            # where the Gram version flags rank deficiency first (never the other way).
-            self.z_rank = np.linalg.matrix_rank(self.Z.T @ self.Z, hermitian=True)
-            if self.z_rank < self.k_vars:
-                raise ValueError(
-                    f"Under-identified model: {self.z_rank} valid instruments "
-                    f"for {self.k_vars} regressors."
-                )
-        else:
-            self.z_rank = self.n_instruments
+        self.z_rank = check_identification(self.Z, self.k_vars) if check_rank else self.n_instruments
 
         groups = getattr(self, "group_ids", None)
         if isinstance(group_structure, Partition):
@@ -162,6 +152,87 @@ class GMMEngine:
             T_span=self.T_span,
             orthogonal=self.orthogonal,
             t_index=getattr(self, "t_index", None),
+        )
+
+    @classmethod
+    def _from_fit(  # noqa: PLR0913
+        cls,
+        fit: GMMFit,
+        *,
+        small: bool,
+        orthogonal: bool,
+        h: int,
+        artests: int,
+        arlevels: bool,
+    ) -> GMMEngine:
+        """The engine 0.0.4 left behind after this fit (same attributes, same values)."""
+        engine = cls.__new__(cls)
+        engine.small = small
+        engine.orthogonal = orthogonal
+        engine.T_span = fit.T_span
+        engine.h = h
+        engine.artests = artests
+        engine.arlevels = arlevels
+        engine.y_lvl = fit.y_lvl
+        engine.X_lvl = fit.X_lvl
+        engine.y, engine.X, engine.Z = fit.y, fit.X, fit.Z
+        if fit.group_ids is not None:
+            engine.group_ids = fit.group_ids
+        if fit.is_level is not None:
+            engine.is_level = fit.is_level
+        if fit.t_index is not None:
+            engine.t_index = fit.t_index
+        engine.cluster_ids = fit.cluster_ids
+        engine.n_obs, engine.k_vars, engine.n_instruments = fit.n_obs, fit.k_vars, fit.n_instruments
+        engine.z_rank = fit.z_rank
+        engine._groups, engine.N_groups = fit.units, fit.N_groups
+        engine._clusters, engine.N_clusters = fit.clusters, fit.N_clusters
+        engine.W1, engine.V1, engine.beta1, engine.e1 = fit.W1, fit.V1, fit.beta1, fit.e1
+        optional = (
+            "W2",
+            "V2",
+            "beta2",
+            "e2",
+            "V2_robust",
+            "sig2_v_1step",
+            "hansen_1step_robust",
+        )
+        for name in optional:
+            value = getattr(fit, name)
+            if value is not None:
+                setattr(engine, name, value)
+        return engine
+
+    def _as_fit(self) -> GMMFit:
+        """The fitted state as a :class:`GMMFit` (one-step estimate required)."""
+        state = vars(self)
+        return GMMFit(
+            y=self.y,
+            X=self.X,
+            Z=self.Z,
+            group_ids=state.get("group_ids"),
+            is_level=state.get("is_level"),
+            t_index=state.get("t_index"),
+            cluster_ids=self.cluster_ids,
+            y_lvl=self.y_lvl,
+            X_lvl=self.X_lvl,
+            T_span=self.T_span,
+            units=self._groups,
+            clusters=self._clusters,
+            z_rank=self.z_rank,
+            N_groups=self.N_groups,
+            N_clusters=self.N_clusters,
+            W1=self.W1,
+            V1=self.V1,
+            beta1=self.beta1,
+            e1=self.e1,
+            W2=state.get("W2"),
+            V2=state.get("V2"),
+            beta2=state.get("beta2"),
+            e2=state.get("e2"),
+            V2_robust=state.get("V2_robust"),
+            sig2_v_1step=state.get("sig2_v_1step"),
+            hansen_1step_robust=state.get("hansen_1step_robust"),
         )
 
     def _cluster_qc_factor(self) -> float:
@@ -229,17 +300,7 @@ class GMMEngine:
         tuple
             (wald_stat, wald_df, p_val, test_type) where test_type is 'F' or 'chi2'.
         """
-        beta: Any = getattr(self, "beta2", getattr(self, "beta1", None))
-        V: Any = getattr(self, "V2_robust", getattr(self, "V2", getattr(self, "V1", None)))
-        return spec_tests.wald_test(
-            beta,
-            V,
-            self.X,
-            getattr(self, "is_level", None),
-            small=getattr(self, "small", False),
-            robust_or_twostep=hasattr(self, "e2") or hasattr(self, "V2_robust"),
-            n_clusters=self.N_clusters,
-        )
+        return spec_tests.fit_wald(self._as_fit(), small=getattr(self, "small", False))
 
     def get_diagnostics(self) -> dict:
         """All diagnostic tests (Sargan, Hansen, AR(1..artests), Wald).
@@ -251,76 +312,11 @@ class GMMEngine:
         dict
             Dictionary containing test statistics, p-values, and degrees of freedom.
         """
-        df_tests = self.n_instruments - self.k_vars
-        is_level = getattr(self, "is_level", None)
-        if is_level is None:
-            is_level = np.zeros(self.n_obs, dtype=bool)
-
-        hansen_stat: float
-        sargan_stat: float
-        has_two_step = hasattr(self, "e2")
-        if has_two_step:
-            hansen_stat = spec_tests.j_statistic(self.e2, self.Z, self.W2)
-            hansen_p = spec_tests.chi2_p(hansen_stat, df_tests)
-        else:
-            hansen_stat, hansen_p = np.nan, np.nan
-
-        sig2 = spec_tests.sargan_sigma2(self.e1, is_level, self.h, getattr(self, "orthogonal", False))
-        if sig2 is not None:
-            sargan_stat = spec_tests.j_statistic(self.e1, self.Z, self.W1) / sig2
-            sargan_p = spec_tests.chi2_p(sargan_stat, df_tests)
-        else:
-            sargan_stat, sargan_p = np.nan, np.nan
-
-        ar_inputs = self._ar_inputs(is_level)
-        ar_results = {lag: spec_tests.ar_test(ar_inputs, lag) for lag in range(1, self.artests + 1)}
-        wald_stat, wald_df, wald_p, wald_type = self.get_wald_test()
-
-        return {
-            "df": df_tests,
-            "sargan": (sargan_stat, sargan_p),
-            "hansen": (hansen_stat, hansen_p),
-            "ar": ar_results,
-            "wald": (wald_stat, wald_df, wald_p, wald_type),
-        }
-
-    def _ar_inputs(self, is_level: np.ndarray) -> spec_tests.ARInputs:
-        """State of the fitted model that the AR(l) tests read."""
-        two_step_done = hasattr(self, "beta2")
-        has_robust = hasattr(self, "V2_robust")
-        nonrobust_onestep = not two_step_done and not has_robust
-        sig2 = getattr(self, "sig2_v_1step", 1.0) if nonrobust_onestep else 1.0
-        V_final = getattr(self, "V2", self.V1)
-        V, V_robust = ar_variances(
-            V_final,
-            getattr(self, "V2_robust", V_final),
+        return spec_tests.diagnose(
+            self._as_fit(),
             small=getattr(self, "small", False),
-            nonrobust_onestep=nonrobust_onestep,
-            two_step=two_step_done,
-            has_robust=has_robust,
-            orthogonal=getattr(self, "orthogonal", False),
-            n_obs_eff=effective_obs(getattr(self, "is_level", None), self.n_obs),
-            k_vars=self.k_vars,
-            qc_cluster=self._cluster_qc_factor() if getattr(self, "small", False) else 1.0,
-        )
-        W: Any = self.W1 / sig2 if nonrobust_onestep else getattr(self, "W2", self.W1)
-        return spec_tests.ARInputs(
-            e=self.e2 if hasattr(self, "e2") else self.e1,
-            X=self.X,
-            Z=self.Z,
-            is_level=is_level,
-            t_index=getattr(self, "t_index", None),
-            T_span=self.T_span,  # type: ignore[arg-type]
-            units=self._groups,
             h=self.h,
             orthogonal=getattr(self, "orthogonal", False),
             arlevels=getattr(self, "arlevels", False),
-            nonrobust_onestep=nonrobust_onestep,
-            sig2=sig2,
-            W=W,
-            V=V,
-            V_robust=V_robust,
-            beta=getattr(self, "beta2", getattr(self, "beta1", None)),  # type: ignore[arg-type]
-            y_lvl=self.y_lvl,
-            X_lvl=self.X_lvl,
-        )
+            artests=self.artests,
+        ).as_dict()

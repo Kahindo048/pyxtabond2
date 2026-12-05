@@ -1,29 +1,70 @@
-"""GMM steps on a stacked system: one-step weight, one-step and two-step estimates.
+"""Fitting an xtabond2 model: ``fit(spec, system) -> GMMFit``.
 
-Stateless functions over arrays and :class:`~pyxtabond2.core.partition.Partition` objects; the
-0.0.4 ``GMMEngine`` keeps its state and calls them. The arithmetic is that of 0.0.4, moved
-without change (checked bit for bit by ``tests/api/api_baseline.py``).
+Stateless functions over arrays and :class:`~pyxtabond2.core.partition.Partition` objects. The
+0.0.4 ``GMMEngine`` façade calls the same pieces (sample, one-step weight, two-step). The
+arithmetic is that of 0.0.4, moved without change (checked bit for bit by
+``tests/api/api_baseline.py``).
 """
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
 import numpy as np
 
+from .._containers import GMMFit
+from .._errors import IdentificationError
 from ..core.gmm import accumulate_S, gmm_solve, one_step_weight, windmeijer
 from ..core.hmatrix import _build_H
 from ..core.partition import Partition
+from ..instruments.stack import GMMSystem
+from . import tests as spec_tests
+from .spec import Xtabond2Spec
+from .variance import cluster_qc_factor, effective_obs, onestep_robust_variance
 
 __all__ = [
     "Partition",
     "TwoStep",
     "accumulate_S",
+    "check_identification",
+    "drop_zero_columns",
+    "fit",
     "gmm_solve",
     "initial_weight",
     "partition_of",
     "two_step",
+    "usable_rows",
 ]
+
+
+def usable_rows(y: np.ndarray, X: np.ndarray, Z: np.ndarray) -> np.ndarray:
+    """Rows with no missing value in y, X or Z."""
+    # Stata: xtabond2.mata:225-260 (touse)
+    return ~np.isnan(y).flatten() & ~np.isnan(X).any(axis=1) & ~np.isnan(Z).any(axis=1)
+
+
+def drop_zero_columns(Z: np.ndarray) -> np.ndarray:
+    """Z without its all-zero columns (Z itself when there is none)."""
+    # Stata: xtabond2.mata:300-310 (instruments with no non-zero value are dropped)
+    non_zero_cols = ~np.all(Z == 0, axis=0)
+    if np.any(~non_zero_cols):
+        return Z[:, non_zero_cols]
+    return Z
+
+
+def check_identification(Z: np.ndarray, k_vars: int) -> int:
+    """Rank of Z; :class:`IdentificationError` when it is below the number of regressors.
+
+    rank(Z) = rank(Z'Z), far cheaper through the Gram matrix when there are many more rows
+    than instruments; ``hermitian=True`` uses eigh. The two differ only for smallest singular
+    values around 1e-7 to 1e-11, where the Gram version flags rank deficiency first.
+    """
+    z_rank = int(np.linalg.matrix_rank(Z.T @ Z, hermitian=True))
+    if z_rank < k_vars:
+        raise IdentificationError(
+            f"Under-identified model: {z_rank} valid instruments for {k_vars} regressors."
+        )
+    return z_rank
 
 
 def partition_of(labels: np.ndarray | None, n_rows: int) -> Partition:
@@ -85,3 +126,128 @@ def two_step(
     V2, beta2, e2 = gmm_solve(X, Z, y, W2)
     V2_robust = windmeijer(X, Z, W1, V1, e1, S2, W2, V2, e2, clusters)
     return TwoStep(S2, W2, V2, beta2, e2, V2_robust)
+
+
+def _se(V: np.ndarray) -> np.ndarray:
+    return np.sqrt(np.diag(V)).reshape(-1, 1)
+
+
+def fit(spec: Xtabond2Spec, system: GMMSystem, *, full_diagnostics: bool = True) -> GMMFit:
+    """Estimate the model of ``spec`` on the stacked ``system``.
+
+    ``full_diagnostics=False`` skips the Hansen test of the one-step robust model (the
+    "Roodman trick" refit); the estimates never depend on it.
+    """
+    # Stata: xtabond2.mata:380-566
+    valid = usable_rows(system.y, system.X, system.Z)
+    y = system.y[valid]
+    X = system.X[valid]
+    Z = drop_zero_columns(system.Z[valid])
+    group_ids = system.group_ids[valid]
+    is_level = system.is_level[valid]
+    t_index = system.t_index[valid]
+    cluster_ids = system.cluster_ids[valid] if system.cluster_ids is not None else None
+    z_rank = check_identification(Z, X.shape[1])
+
+    units = Partition.from_labels(group_ids)
+    clusters = Partition.from_labels(cluster_ids) if cluster_ids is not None else units
+    W1 = initial_weight(
+        Z,
+        units,
+        system=True,
+        h=spec.h,
+        T_span=system.T_span,
+        orthogonal=spec.orthogonal,
+        t_index=t_index,
+    )
+    V1, beta1, e1 = gmm_solve(X, Z, y, W1)
+    base = GMMFit(
+        y=y,
+        X=X,
+        Z=Z,
+        group_ids=group_ids,
+        is_level=is_level,
+        t_index=t_index,
+        cluster_ids=cluster_ids,
+        y_lvl=system.y_lvl,
+        X_lvl=system.X_lvl,
+        T_span=system.T_span,
+        units=units,
+        clusters=clusters,
+        z_rank=z_rank,
+        N_groups=units.n_groups,
+        N_clusters=clusters.n_groups,
+        W1=W1,
+        V1=V1,
+        beta1=beta1,
+        e1=e1,
+    )
+    if spec.twostep:
+        return _two_step_fit(spec, base)
+    if spec.robust:
+        return _one_step_robust_fit(spec, base, full_diagnostics)
+    return _one_step_fit(spec, base)
+
+
+def _two_step_fit(spec: Xtabond2Spec, base: GMMFit) -> GMMFit:
+    """Two-step: Windmeijer variance when robust, the plain two-step one otherwise."""
+    step = two_step(base.X, base.Z, base.y, base.W1, base.V1, base.e1, base.clusters)
+    base = replace(base, W2=step.W2, V2=step.V2, beta2=step.beta2, e2=step.e2)
+    if not spec.robust:
+        return replace(base, beta=step.beta2, se=_se(step.V2))
+    V2_robust = step.V2_robust
+    if spec.small:
+        N_obs_eff = effective_obs(base.is_level, base.n_obs)
+        qc1 = (N_obs_eff - 1.0) / (N_obs_eff - base.k_vars)
+        qc2 = cluster_qc_factor(base.N_clusters, base.cluster_ids, base.group_ids)
+        V2_robust = V2_robust * (qc1 * qc2)
+    return replace(base, V2_robust=V2_robust, beta=step.beta2, se=_se(V2_robust))
+
+
+def _one_step_robust_fit(spec: Xtabond2Spec, base: GMMFit, full_diagnostics: bool) -> GMMFit:
+    """One-step robust sandwich; the Hansen test comes from a silent second step."""
+    S1_robust = accumulate_S(base.Z, base.e1, base.clusters)
+    V1_rob = onestep_robust_variance(base.X, base.Z, base.W1, base.V1, S1_robust)
+    if spec.small:
+        # xtabond2.mata:562-566: (NObs-1)/(NObs-k), as in two-step, times the cluster factor
+        # (dropped when cluster() coarsens the panel).
+        assert base.is_level is not None
+        N_obs = np.sum(base.is_level) if spec.system else len(base.y)
+        qc = ((N_obs - 1.0) / (N_obs - base.k_vars)) * cluster_qc_factor(
+            base.N_clusters, base.cluster_ids, base.group_ids
+        )
+        V1_rob *= qc
+    hansen = None
+    if full_diagnostics:
+        # Roodman's trick (xtabond2.ado): a second step run only for the Hansen test.
+        W2_hansen = np.linalg.pinv(S1_robust)
+        _, _, e2_hansen = gmm_solve(base.X, base.Z, base.y, W2_hansen)
+        hansen_stat = spec_tests.j_statistic(e2_hansen, base.Z, W2_hansen)
+        hansen = (hansen_stat, spec_tests.chi2_p(hansen_stat, base.n_instruments - base.k_vars))
+    return replace(
+        base, V2_robust=V1_rob, hansen_1step_robust=hansen, beta=base.beta1, se=_se(V1_rob)
+    )
+
+
+def _one_step_fit(spec: Xtabond2Spec, base: GMMFit) -> GMMFit:
+    """Non-robust one-step: V1 scaled by sigma^2 of the error equation."""
+    # Stata: xtabond2.mata:201 (ErrorEq: transformed equation, or levels when h=1, which has
+    # no differencing structure, hence divisor 1)
+    divisor = 1.0 if (spec.orthogonal or spec.h == 1) else 2.0
+    e1 = base.e1
+    if spec.system:
+        assert base.is_level is not None
+        if spec.h == 1:
+            e1_for_sig2 = e1[base.is_level]
+            N_obs = np.sum(base.is_level)
+        else:
+            e1_for_sig2 = e1[~base.is_level]
+            N_obs = np.sum(~base.is_level)
+        sum_sq = np.sum(e1_for_sig2**2)
+    else:
+        sum_sq = np.sum(e1**2)
+        N_obs = base.n_obs
+    denom = (N_obs - base.k_vars) if spec.small else N_obs
+    sig2_v = sum_sq / denom / divisor
+    V1 = base.V1 * sig2_v
+    return replace(base, V1=V1, sig2_v_1step=sig2_v, beta=base.beta1, se=_se(V1))

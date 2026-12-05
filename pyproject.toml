@@ -124,12 +124,6 @@ warn_unused_ignores = true
 warn_redundant_casts = true
 ignore_missing_imports = false
 
-# Code de 0.0.4 déplacé tel quel (Optional implicites, repli Numba silencieux) : réécrit
-# pendant le bloc E (et A.3.3 pour Numba). Liste à vider.
-[[tool.mypy.overrides]]
-module = ["pyxtabond2.public.estimator"]
-ignore_errors = true
-
 # Les couches de la nouvelle structure passeront en mode strict (disallow_untyped_defs,
 # warn_return_any, strict_equality...) au fur et à mesure de leur création (A.5.3).
 
@@ -180,7 +174,8 @@ forbidden_modules = [
     "pyxtabond2.core",
     "pyxtabond2.data",
     "pyxtabond2.instruments",
-    # + "pyxtabond2.estimation" (bloc E) et "pyxtabond2.selection" (bloc G) à leur création
+    "pyxtabond2.estimation",
+    # + "pyxtabond2.selection" (bloc G) à sa création
     "numba",
     "scipy",
 ]
