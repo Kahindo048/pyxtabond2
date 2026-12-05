@@ -19,10 +19,24 @@ from ..core.hmatrix import _build_H_diff, _xform_matrix
 from ..core.partition import Partition
 from .distributions import chi2_cdf, f_cdf, norm_cdf
 
+_EPS = float(np.finfo(float).eps)
+
+
+def upper_p(cdf: float) -> float:
+    """Upper-tail p-value ``1 - cdf``, 0 below the resolution of that difference.
+
+    Far in the tail, ``1 - cdf`` is 0 or one rounding unit (2**-53) depending on the last bit
+    of the cdf, which scipy before 1.16 and later versions do not round alike: a value below
+    the machine epsilon carries no information and is reported as 0, as Stata displays 0.000.
+    NaN stays NaN.
+    """
+    p = 1.0 - cdf
+    return 0.0 if p < _EPS else p
+
 
 def chi2_p(stat: float, df: int) -> float:
     """Upper-tail chi-squared p-value, NaN without degrees of freedom."""
-    return 1.0 - chi2_cdf(stat, df) if df > 0 else np.nan
+    return upper_p(chi2_cdf(stat, df)) if df > 0 else np.nan
 
 
 def j_statistic(e: np.ndarray, Z: np.ndarray, W: np.ndarray) -> np.float64:
@@ -91,8 +105,8 @@ def wald_test(
     if small:
         f_stat = wald_stat / k_indep
         df_resid = n_clusters - (1 if is_const else 0) if robust_or_twostep else X.shape[0] - k_vars
-        return f_stat, k_indep, 1.0 - f_cdf(f_stat, k_indep, df_resid), "F"
-    return wald_stat, k_indep, 1.0 - chi2_cdf(wald_stat, k_indep), "chi2"
+        return f_stat, k_indep, upper_p(f_cdf(f_stat, k_indep, df_resid)), "F"
+    return wald_stat, k_indep, upper_p(chi2_cdf(wald_stat, k_indep)), "chi2"
 
 
 def fit_wald(fit: GMMFit, *, small: bool) -> tuple[float, int, float, str]:

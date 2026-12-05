@@ -29,7 +29,9 @@ def chi2_cdf(x: np.ndarray | float, df: float) -> Any:
 def f_cdf(x: np.ndarray | float, dfn: float, dfd: float) -> Any:
     """``scipy.stats.f.cdf(x, dfn, dfd)``."""
     ok = (np.asarray(dfn) > 0) & (np.asarray(dfd) > 0)
-    return _nan_unless(ok, special.fdtr(dfn, dfd, np.maximum(x, 0.0)))
+    x = np.maximum(x, 0.0)
+    # scipy before 1.16 gives fdtr(dfn, dfd, inf) = NaN where scipy.stats gives 1
+    return _nan_unless(ok, np.where(np.isposinf(x), 1.0, special.fdtr(dfn, dfd, x)))
 
 
 def norm_cdf(x: np.ndarray | float) -> Any:

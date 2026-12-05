@@ -43,3 +43,13 @@ def test_norm() -> None:
 def test_scalar_type() -> None:
     assert isinstance(d.chi2_cdf(3.0, 2), np.float64)
     assert isinstance(d.norm_cdf(1.0), np.float64)
+
+
+def test_upper_p() -> None:
+    # 1 - cdf below one rounding unit is 0, whatever the scipy version's last bit of the cdf
+    from pyxtabond2.estimation.tests import upper_p
+
+    assert upper_p(1.0) == 0.0
+    assert upper_p(1.0 - 2.0**-53) == 0.0
+    assert upper_p(0.25) == 0.75
+    assert np.isnan(upper_p(np.nan))
