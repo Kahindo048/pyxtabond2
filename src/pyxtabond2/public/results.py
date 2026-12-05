@@ -9,7 +9,8 @@ import pandas as pd
 import numpy as np
 import scipy.stats as stats
 from datetime import datetime
-from statsmodels.iolib.summary import Summary
+
+from ..reporting.summary import header_table, params_table, summary_text
 
 
 _LATEX_SPECIAL_CHARS = {
@@ -98,8 +99,6 @@ class PyXtabond2Results:
         Displays the estimation results with clear, aligned typography.
         Replicates the visual structure of Stata's output.
         """
-        smry = Summary()
-
         # --- PREPARE GLOBAL STATISTICS ---
         if self.model_name == "system GMM":
             n_obs = int(np.sum(self.engine.is_level))
@@ -110,25 +109,6 @@ class PyXtabond2Results:
         n_instr = self.engine.n_instruments
         wald_stat, wald_df, wald_p, wald_type = self.diag['wald']
         is_robust_or_2step = (self.step_name == "two-step") or hasattr(self.engine, 'V2_robust')
-
-        class MockModel:
-            endog_names = self.dep_var
-            exog_names = self.x_names
-
-        class MockResults:
-            def __init__(self, parent):
-                self.model = MockModel()
-                self.params = parent.beta.flatten()
-                self.bse = parent.se.flatten()
-                self.tvalues = parent.t_stats.flatten()
-                self.pvalues = parent.p_values.flatten()
-                self.ci_l = parent.ci_lower.flatten()
-                self.ci_u = parent.ci_upper.flatten()
-
-            def conf_int(self, alpha=0.05):
-                return np.column_stack((self.ci_l, self.ci_u))
-
-        mock_res = MockResults(self)
 
         cov_type = "Standard"
         if hasattr(self.engine, 'V2_robust'):
@@ -155,39 +135,42 @@ class PyXtabond2Results:
         prob_format = f"{wald_p:.4e}" if wald_p < 0.001 else f"{wald_p:.4f}"
 
         top_left = [
-            ('Dep. Variable:', [self.dep_var]),
-            ('Model:', [f"GMM ({self.model_name.capitalize()})"]),
-            ('Method:', [self.step_name.title()]),
-            ('Date:', [now.strftime('%a, %d %b %Y')]),
-            ('Time:', [now.strftime('%H:%M:%S')]),
-            ('No. Observations:', [str(n_obs)]),
-            ('No. Groups:', [str(n_groups)]),
-            ('Obs per group:', [f"{n_obs/n_groups:.2f}"]),
-            ('No. Instruments:', [str(n_instr)]),
-            ('Covariance Type:', [cov_type])
+            ('Dep. Variable:', self.dep_var),
+            ('Model:', f"GMM ({self.model_name.capitalize()})"),
+            ('Method:', self.step_name.title()),
+            ('Date:', now.strftime('%a, %d %b %Y')),
+            ('Time:', now.strftime('%H:%M:%S')),
+            ('No. Observations:', str(n_obs)),
+            ('No. Groups:', str(n_groups)),
+            ('Obs per group:', f"{n_obs/n_groups:.2f}"),
+            ('No. Instruments:', str(n_instr)),
+            ('Covariance Type:', cov_type)
         ]
 
         top_right = [
-            (stat_name + ':', [f"{wald_stat:.2f}"]),
-            ('Prob (Stat):', [prob_format]),
-            ('Group Variable:', [str(self.id_col)]),
-            ('Time variable:', [str(self.time_col)]),
-            ('GMM Variables:', [gmm_str]),
-            ('IV Variables:', [iv_str]),
-            ('Lag Limits:', [lags_str]),
-            ('Collapse:', ["Yes" if self.collapse else "No"]),
-            ('Transform (FOD):', ["Yes" if self.orthogonal else "No (FD)"]),
-            ('Sample Correction:', ["Yes" if self.small else "No"])
+            (stat_name + ':', f"{wald_stat:.2f}"),
+            ('Prob (Stat):', prob_format),
+            ('Group Variable:', str(self.id_col)),
+            ('Time variable:', str(self.time_col)),
+            ('GMM Variables:', gmm_str),
+            ('IV Variables:', iv_str),
+            ('Lag Limits:', lags_str),
+            ('Collapse:', "Yes" if self.collapse else "No"),
+            ('Transform (FOD):', "Yes" if self.orthogonal else "No (FD)"),
+            ('Sample Correction:', "Yes" if self.small else "No")
         ]
 
-        # 1. Generate ONLY the header first to capture its exact width
-        smry.add_table_2cols(mock_res, gleft=top_left, gright=top_right, title="PyXtabond2 Estimation Results")
-        header_text = smry.as_text()
-        header_w = max(len(line.rstrip()) for line in header_text.split('\n'))
+        # 1. The header table alone fixes the width of the diagnostic tables
+        header = header_table("PyXtabond2 Estimation Results", top_left, top_right)
+        header_w = max(len(line.rstrip()) for line in header)
 
         # 2. Add the coefficients (free to stretch)
-        smry.add_table_params(mock_res, xname=self.x_names, yname=self.dep_var, use_t=self.small)
-        final_lines = [line.rstrip() for line in smry.as_text().split('\n')]
+        params = params_table(
+            self.x_names, self.beta.flatten(), self.se.flatten(), self.t_stats.flatten(),
+            self.p_values.flatten(), self.ci_lower.flatten(), self.ci_upper.flatten(),
+            use_t=self.small,
+        )
+        final_lines = [line.rstrip() for line in summary_text(header, params).split('\n')]
 
         # --- PREPARE RAW DIAGNOSTIC DATA ---
         diag_data = [["Diagnostic Test", "Statistic", "P-value"]]

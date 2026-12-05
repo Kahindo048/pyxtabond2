@@ -43,7 +43,7 @@ __all__ = [
 ]
 
 # Public names are loaded on first use (PEP 562): ``import pyxtabond2`` stays
-# light and loads neither Numba, SciPy nor statsmodels until they are needed.
+# light and loads neither Numba nor SciPy until they are needed.
 _LAZY_NAMES = {
     "PyXtabond2": "pyxtabond2.public.estimator",
     "PyXtabond2Results": "pyxtabond2.public.results",
