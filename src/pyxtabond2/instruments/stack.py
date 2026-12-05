@@ -14,7 +14,6 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..data.panel import Panel
-from ..data.transforms import scatter_to_grid
 from .builder import ZColumns
 from .styles import IVStyle
 
@@ -41,7 +40,37 @@ class GMMSystem:
     z_columns: ZColumns | None = None
 
 
-def build_system(  # noqa: C901, PLR0912, PLR0915
+def _observed(
+    columns: Mapping[str, np.ndarray],
+    iv_styles: Sequence[IVStyle],
+    base: np.ndarray,
+    equations: tuple[str, ...],
+    prefix: str,
+) -> np.ndarray:
+    """Restrict ``base`` to the rows where every iv() variable of these equations is observed.
+
+    A missing iv() variable drops the whole equation row (xtabond2.mata:260, rowmissing(Z_IV));
+    a missing gmm() source only zeroes its own cell (done in the instrument kernels).
+    """
+    mask = base.copy()
+    for iv_grp in iv_styles:
+        if iv_grp.equation in equations:
+            for ivar in iv_grp.variables:
+                mask &= ~np.isnan(columns[prefix + ivar])
+    return mask
+
+
+def _regressors(
+    columns: Mapping[str, np.ndarray], names: Sequence[str], rows: np.ndarray, const: float | None
+) -> np.ndarray:
+    """Regressors of the stacked rows, then the constant column (``None``: no constant)."""
+    cols = [columns[x][rows] for x in names]
+    if const is not None:
+        cols.append(np.full(len(rows), const))
+    return np.column_stack(cols) if cols else np.zeros((len(rows), 0))
+
+
+def build_system(
     *,
     panel: Panel,
     Z_full: np.ndarray,
@@ -55,125 +84,73 @@ def build_system(  # noqa: C901, PLR0912, PLR0915
     cluster_codes: np.ndarray | None,
     z_columns: ZColumns | None = None,
 ) -> GMMSystem:
-    """Stack the observed rows of every unit (``unit_labels``: the panel id of each row)."""
+    """Stack the observed rows of every unit (``unit_labels``: the panel id of each row).
+
+    One pass of index arithmetic over all rows (F.2.2): each unit's transformed-equation rows,
+    then its levels-equation rows, are taken from the columns and from Z's grid by position.
+    A unit can miss whole periods: rows are placed on Z's grid by their period, never by
+    position in the unit.
+    """
     # Stata: xtabond2.mata:225-300 (touse: rows with the equation's IV variables observed)
     T_span = panel.T_span
     trans_prefix = "FOD_" if orthogonal else "D_"
-    dep_trans = trans_prefix + dep_var
-    n_x = len(x_vars)
-    time_off = panel.time
-
-    Y_stacked, X_stacked, Z_stacked = [], [], []
-    Y_lvl_list: list = []
-    X_lvl_list: list = []
-    group_ids_list: list = []
-    is_level_list: list = []
-    t_idx_list: list = []
-    cluster_ids_list: list | None = [] if cluster_codes is not None else None
-
+    time = panel.time
+    unit = np.repeat(np.arange(panel.n_units, dtype=np.int64), np.diff(panel.offsets))
     shift = 1 if orthogonal else 0
-    for gi, sl in enumerate(panel.units()):
-        g = unit_labels[sl.start]
-        t_off_g = time_off[sl]
 
-        # A unit can miss whole periods: rows are placed on Z's grid by their period
-        # (t_off_g[mask]), never by position. A missing iv() variable drops the whole
-        # equation row (xtabond2.mata:260, rowmissing(Z_IV)); a missing gmm() source only
-        # zeroes its own cell (done in the instrument kernels).
-        # Source rows of the transformed equation: a first difference needs t >= 1; the
-        # deviation of period t sits at t+1, which must lie on the grid.
-        mask_diff = (t_off_g + 1 < T_span) if orthogonal else (t_off_g >= 1)
-        for iv_grp in iv_styles:
-            if iv_grp.equation in ("both", "diff"):
-                for ivar in iv_grp.variables:
-                    mask_diff &= ~np.isnan(columns[trans_prefix + ivar][sl])
-        cluster_off_g = cluster_codes[sl] if cluster_codes is not None else None
+    # Source rows of the transformed equation: a first difference needs t >= 1; the deviation
+    # of period t sits at t+1, which must lie on the grid.
+    base_diff = (time + 1 < T_span) if orthogonal else (time >= 1)
+    d_rows = np.flatnonzero(
+        _observed(columns, iv_styles, base_diff, ("both", "diff"), trans_prefix)
+    )
+    d_grid = unit[d_rows] * 2 * T_span + time[d_rows] + shift
+    const_diff = 0.0 if system else None
+    y_parts = [columns[trans_prefix + dep_var][d_rows]]
+    X_parts = [_regressors(columns, [trans_prefix + x for x in x_vars], d_rows, const_diff)]
+    t_parts = [time[d_rows] + shift]
+    if system:
+        mask_level = _observed(columns, iv_styles, time >= 1, ("both", "level"), "")
+        l_rows = np.flatnonzero(mask_level)
+        l_grid = unit[l_rows] * 2 * T_span + T_span + time[l_rows]
+        y_parts.append(columns[dep_var][l_rows])
+        X_parts.append(_regressors(columns, x_vars, l_rows, 1.0))
+        t_parts.append(time[l_rows] + T_span)
+    else:
+        l_rows = np.zeros(0, dtype=np.int64)
+        l_grid = l_rows
+    # Unit after unit, the transformed equation before the levels one, rows in time order.
+    n_d = len(d_rows)
+    is_level = np.r_[np.zeros(n_d, dtype=bool), np.ones(len(l_rows), dtype=bool)]
+    rows = np.r_[d_rows, l_rows]
+    perm = np.argsort(unit[rows] * 2 + is_level, kind="stable")
+    rows = rows[perm]
 
-        y_diff = columns[dep_trans][sl][mask_diff].reshape(-1, 1)
-        t_diff = t_off_g[mask_diff] + shift
-
-        if orthogonal:
-            # The AR test re-differences the levels residuals (Mata's Y0, X0: every row).
-            y_lvl_g = scatter_to_grid(columns[dep_var][sl], t_off_g, T_span).reshape(-1, 1)
-            X_lvl_g = (
-                np.column_stack([scatter_to_grid(columns[x][sl], t_off_g, T_span) for x in x_vars])
-                if n_x
-                else np.zeros((T_span, 0))
-            )
-            Y_lvl_list.append(y_lvl_g)
-            X_lvl_list.append(X_lvl_g)
-
-        z_base = gi * 2 * T_span
-        Z_block = Z_full[z_base : z_base + 2 * T_span]
-
-        if system:
-            n_d = int(np.sum(mask_diff))
-            if n_x:
-                X_diff = np.column_stack(
-                    [columns[trans_prefix + x][sl][mask_diff] for x in x_vars] + [np.zeros(n_d)]
-                )
-            else:
-                X_diff = np.zeros((n_d, 1))
-
-            # Same rows as mask_diff, gated by the iv() variables of the levels equation.
-            mask_level = t_off_g >= 1
-            for iv_grp in iv_styles:
-                if iv_grp.equation in ("both", "level"):
-                    for ivar in iv_grp.variables:
-                        mask_level &= ~np.isnan(columns[ivar][sl])
-            y_level = columns[dep_var][sl][mask_level].reshape(-1, 1)
-            n_l = int(np.sum(mask_level))
-            if n_x:
-                X_level = np.column_stack(
-                    [columns[x][sl][mask_level] for x in x_vars] + [np.ones(n_l)]
-                )
-            else:
-                X_level = np.ones((n_l, 1))
-            t_level = t_off_g[mask_level]
-
-            Z_g_diff = Z_block[:T_span][t_diff]
-            Z_g_level = Z_block[T_span:][t_off_g[mask_level]]
-
-            Y_stacked.append(np.vstack([y_diff, y_level]))
-            X_stacked.append(np.vstack([X_diff, X_level]))
-            Z_stacked.append(np.vstack([Z_g_diff, Z_g_level]))
-
-            group_ids_list.extend([g] * (n_d + n_l))
-            is_level_list.extend([False] * n_d + [True] * n_l)
-            t_idx_list.extend(t_diff)
-            t_idx_list.extend(t_level + T_span)
-            if cluster_ids_list is not None:
-                assert cluster_off_g is not None
-                cluster_ids_list.extend(cluster_off_g[mask_diff])
-                cluster_ids_list.extend(cluster_off_g[mask_level])
-        else:
-            X_diff = (
-                np.column_stack([columns[trans_prefix + x][sl][mask_diff] for x in x_vars])
-                if n_x
-                else np.zeros((len(y_diff), 0))
-            )
-            Z_g_diff = Z_block[:T_span][t_diff]
-            n_d = len(y_diff)
-            Y_stacked.append(y_diff)
-            X_stacked.append(X_diff)
-            Z_stacked.append(Z_g_diff)
-            group_ids_list.extend([g] * n_d)
-            is_level_list.extend([False] * n_d)
-            t_idx_list.extend(t_diff)
-            if cluster_ids_list is not None:
-                assert cluster_off_g is not None
-                cluster_ids_list.extend(cluster_off_g[mask_diff])
+    group_ids = unit_labels[rows]
+    if group_ids.dtype == object:  # as np.array() of the labels, the 0.0.4 construction
+        group_ids = np.array(group_ids.tolist())
+    y_lvl: list = []
+    X_lvl: list = []
+    if orthogonal:
+        # The AR test re-differences the levels residuals (Mata's Y0, X0: every row).
+        Y_grid = np.full((panel.n_units, T_span), np.nan)
+        Y_grid[unit, time] = columns[dep_var]
+        X_grid = np.full((panel.n_units, T_span, len(x_vars)), np.nan)
+        for j, x in enumerate(x_vars):
+            X_grid[unit, time, j] = columns[x]
+        y_lvl = [Y_grid[g].reshape(-1, 1).copy() for g in range(panel.n_units)]
+        X_lvl = [X_grid[g].copy() for g in range(panel.n_units)]
 
     return GMMSystem(
-        y=np.vstack(Y_stacked),
-        X=np.vstack(X_stacked),
-        Z=np.vstack(Z_stacked),
-        group_ids=np.array(group_ids_list),
-        is_level=np.array(is_level_list),
-        t_index=np.array(t_idx_list),
-        cluster_ids=np.array(cluster_ids_list) if cluster_ids_list is not None else None,
-        y_lvl=Y_lvl_list,
-        X_lvl=X_lvl_list,
+        y=np.concatenate(y_parts)[perm].reshape(-1, 1),
+        X=np.concatenate(X_parts)[perm],
+        Z=Z_full[np.r_[d_grid, l_grid][perm]],
+        group_ids=group_ids,
+        is_level=is_level[perm],
+        t_index=np.concatenate(t_parts)[perm],
+        cluster_ids=cluster_codes[rows] if cluster_codes is not None else None,
+        y_lvl=y_lvl,
+        X_lvl=X_lvl,
         T_span=T_span,
         z_columns=z_columns,
     )
