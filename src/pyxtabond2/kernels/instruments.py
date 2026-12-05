@@ -186,11 +186,14 @@ def gmm_panel(
     collapse: bool,
     n_cols_diff: int,
     dlag: int,
+    fill_diff: bool = True,
+    fill_level: bool = True,
 ) -> None:
     """Fill the GMM instruments of one variable for every unit, in place.
 
     Unit g owns rows ``g * 2 * T_span`` to ``(g + 1) * 2 * T_span`` of ``Z``; its block is
-    filled as the four ``_fill_block_*`` kernels fill one group's block.
+    filled as the four ``_fill_block_*`` kernels fill one group's block. ``Z`` may be a column
+    slice of the whole instrument matrix (F.2): only the equations asked for are written.
 
     Stata: xtabond2.mata:1284-1336 (``_MakeGMMinsts``).
 
@@ -205,16 +208,23 @@ def gmm_panel(
     collapse : bool
         One column per lag instead of one per lag and period.
     n_cols_diff : int
-        The number of columns of the transformed equation.
+        The column where the levels equation's instruments start (the number of columns of the
+        transformed equation, or 0 when ``fill_diff`` is false).
     dlag : int
         The lag of the differenced instrument of the levels equation.
+    fill_diff, fill_level : bool
+        Write the transformed equation's instruments, the levels equation's.
     """
     n_units, T_span = level_grids.shape
     for g in prange(n_units):
         Z_g = Z[g * 2 * T_span : (g + 1) * 2 * T_span]
         if collapse:
-            _fill_block_a_collapse(Z_g, level_grids[g], l_min, l_max)
-            _fill_block_b_collapse(Z_g, diff_grids[g], T_span, n_cols_diff, dlag)
+            if fill_diff:
+                _fill_block_a_collapse(Z_g, level_grids[g], l_min, l_max)
+            if fill_level:
+                _fill_block_b_collapse(Z_g, diff_grids[g], T_span, n_cols_diff, dlag)
         else:
-            _fill_block_a_standard(Z_g, level_grids[g], l_min, l_max)
-            _fill_block_b_standard(Z_g, diff_grids[g], T_span, n_cols_diff, dlag)
+            if fill_diff:
+                _fill_block_a_standard(Z_g, level_grids[g], l_min, l_max)
+            if fill_level:
+                _fill_block_b_standard(Z_g, diff_grids[g], T_span, n_cols_diff, dlag)

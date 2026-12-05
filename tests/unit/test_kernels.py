@@ -271,6 +271,21 @@ def test_gmm_panel(n: int, T: int, p_gap: float, p: float, collapse: bool, lag: 
     k.gmm_panel(got, *args)
     ref.gmm_panel_py(want, *args)
     np.testing.assert_array_equal(got, want)
+    # One equation only, written into a column slice of a wider matrix (F.2).
+    full = want
+    for fill_diff, fill_level, part in (
+        (True, False, slice(0, n_diff)),
+        (False, True, slice(n_diff, None)),
+    ):
+        level_col = n_diff if fill_diff else 0
+        args_part = (*args[:5], level_col, l_min - 1, fill_diff, fill_level)
+        width = full[:, part].shape[1]
+        got = np.zeros((n * 2 * T, width + 3))
+        want = got.copy()
+        k.gmm_panel(got[:, 2 : 2 + width], *args_part)
+        ref.gmm_panel_py(want[:, 2 : 2 + width], *args_part)
+        np.testing.assert_array_equal(got, want)
+        np.testing.assert_array_equal(got[:, 2 : 2 + width], full[:, part])
 
 
 def test_openmp_wait_policy() -> None:

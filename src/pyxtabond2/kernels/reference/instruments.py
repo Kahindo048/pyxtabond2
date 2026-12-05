@@ -79,14 +79,16 @@ def gmm_panel_py(
     collapse: bool,
     n_cols_diff: int,
     dlag: int,
+    fill_diff: bool = True,
+    fill_level: bool = True,
 ) -> None:
     """Do the same as :func:`pyxtabond2.kernels.instruments.gmm_panel`."""
     n_units, T_span = level_grids.shape
+    fill_a = _fill_block_a_collapse_py if collapse else _fill_block_a_standard_py
+    fill_b = _fill_block_b_collapse_py if collapse else _fill_block_b_standard_py
     for g in range(n_units):
         Z_g = Z[g * 2 * T_span : (g + 1) * 2 * T_span]
-        if collapse:
-            _fill_block_a_collapse_py(Z_g, level_grids[g], l_min, l_max)
-            _fill_block_b_collapse_py(Z_g, diff_grids[g], T_span, n_cols_diff, dlag)
-        else:
-            _fill_block_a_standard_py(Z_g, level_grids[g], l_min, l_max)
-            _fill_block_b_standard_py(Z_g, diff_grids[g], T_span, n_cols_diff, dlag)
+        if fill_diff:
+            fill_a(Z_g, level_grids[g], l_min, l_max)
+        if fill_level:
+            fill_b(Z_g, diff_grids[g], T_span, n_cols_diff, dlag)
