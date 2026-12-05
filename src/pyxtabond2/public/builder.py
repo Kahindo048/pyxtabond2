@@ -8,20 +8,10 @@ difference and system GMM, including collapsed specifications.
 
 import numpy as np
 
-from ..data.transforms import scatter_to_grid
-from ..kernels.instruments import (
-    _fill_block_a_collapse,
-    _fill_block_a_standard,
-    _fill_block_b_collapse,
-    _fill_block_b_standard,
-    _fill_iv_diff,
-    _fill_iv_level,
-)
+from ..data.panel import numeric_columns
+from ..instruments.builder import gmm_instruments, iv_instruments, missing_fod_error
+from ..instruments.builder import n_cols_diff_standard as _n_cols_diff_standard  # noqa: F401  (0.0.4 name)
 from .panel import PanelData
-
-
-def _n_cols_diff_standard(T_span: int, l_min: int, l_max: int) -> int:
-    return sum(max(0, min(l_max, row) - l_min + 1) for row in range(1, T_span))
 
 
 class SystemGMMBuilder:
@@ -41,26 +31,13 @@ class SystemGMMBuilder:
     
     def __init__(self, panel: PanelData):
         self.panel = panel
-        times = panel.data.index.get_level_values(panel.time_col).to_numpy()
-        self.t_min = int(times.min())
-        self.t_max = int(times.max())
-        self.T_span = self.t_max - self.t_min + 1
-        self._time_offsets = (times - self.t_min).astype(np.int64)
+        self._layout = panel._layout
+        self.t_min = self._layout.t_min
+        self.t_max = self.t_min + self._layout.T_span - 1
+        self.T_span = self._layout.T_span
+        self._time_offsets = self._layout.time
         self._group_slices = panel._group_slices
-        # Skip columns that aren't numeric (e.g. a string cluster() variable
-        # riding along in the dataframe) -- they're never looked up by name
-        # below, so a failed conversion just means "not used here".
-        self._column_arrays = {}
-        for col in panel.data.columns:
-            try:
-                self._column_arrays[col] = panel.data[col].to_numpy(dtype=np.float64, copy=False)
-            except (ValueError, TypeError):
-                continue
-
-    def _time_grid(self, col_name: str, group_slice: slice) -> np.ndarray:
-        """Map group observations onto the global time grid."""
-        offsets = self._time_offsets[group_slice]
-        return scatter_to_grid(self._column_arrays[col_name][group_slice], offsets, self.T_span)
+        self._column_arrays = numeric_columns(panel.data)
 
     def build_system_instruments(self, var_name: str, lag_limits_diff: tuple = (2, None), collapse: bool = False) -> np.ndarray:
         """
@@ -96,46 +73,13 @@ class SystemGMMBuilder:
         >>> # Collapsed instrument matrix to save degrees of freedom
         >>> Z_gmm_collapsed = builder.build_system_instruments('gdp', lag_limits_diff=(2, 4), collapse=True)
         """
-        l_min, l_max = lag_limits_diff
-        if l_max is None:
-            l_max = self.T_span - 1
-
-        if collapse:
-            n_cols_diff = l_max - l_min + 1
-            n_cols_level = 1
-        else:
-            n_cols_diff = _n_cols_diff_standard(self.T_span, l_min, l_max)
-            n_cols_level = self.T_span - 1
-
-        n_cols_total = n_cols_diff + n_cols_level
-        diff_col_name = f"D_{var_name}"
-        dlag = l_min - 1
-
-        Z_sys_list = []
-        for sl in self._group_slices:
-            Z_g = np.zeros((2 * self.T_span, n_cols_total), dtype=np.float64)
-            level_grid = self._time_grid(var_name, sl)
-
-            if diff_col_name in self._column_arrays:
-                diff_grid = self._time_grid(diff_col_name, sl)
-            else:
-                offsets = self._time_offsets[sl]
-                vals = self._column_arrays[var_name][sl]
-                diff_grid = np.full(self.T_span, np.nan, dtype=np.float64)
-                if len(vals) > 1:
-                    diff_offsets = offsets[1:]
-                    diff_grid[diff_offsets] = vals[1:] - vals[:-1]
-
-            if collapse:
-                _fill_block_a_collapse(Z_g, level_grid, l_min, l_max)
-                _fill_block_b_collapse(Z_g, diff_grid, self.T_span, n_cols_diff, dlag)
-            else:
-                _fill_block_a_standard(Z_g, level_grid, l_min, l_max)
-                _fill_block_b_standard(Z_g, diff_grid, self.T_span, n_cols_diff, dlag)
-
-            Z_sys_list.append(Z_g)
-
-        return np.vstack(Z_sys_list)
+        return gmm_instruments(
+            self._layout,
+            self._column_arrays[var_name],
+            self._column_arrays.get(f"D_{var_name}"),
+            lag_limits_diff,
+            collapse,
+        )
 
     def build_iv_instruments(self, var_name: str, include_in_diff: bool = True, include_in_level: bool = True, orthogonal: bool = False) -> np.ndarray:
         """
@@ -174,45 +118,17 @@ class SystemGMMBuilder:
         >>> # IV for the constant term (only applicable to the levels equation in System GMM)
         >>> Z_iv_cons = builder.build_iv_instruments('_cons', include_in_diff=False, include_in_level=True)
         """
-        n_cols = int(include_in_diff) + int(include_in_level)
-        if n_cols == 0:
+        if not (include_in_diff or include_in_level):
             raise ValueError("The instrument must be included in at least one equation (diff or level).")
-
         diff_col = f"FOD_{var_name}" if orthogonal else f"D_{var_name}"
-        Z_iv_list = []
-
-        for sl in self._group_slices:
-            Z_g = np.zeros((2 * self.T_span, n_cols), dtype=np.float64)
-            col_idx = 0
-
-            if include_in_diff:
-                z_diff = np.zeros(self.T_span, dtype=np.float64)
-                if var_name != "_cons":
-                    if diff_col not in self._column_arrays:
-                        if orthogonal:
-                            raise ValueError(
-                                f"Please calculate {diff_col} using panel.get_fod('{var_name}') prior to estimation."
-                            )
-                        offsets = self._time_offsets[sl]
-                        vals = self._column_arrays[var_name][sl]
-                        diff_grid = np.full(self.T_span, np.nan, dtype=np.float64)
-                        if len(vals) > 1:
-                            diff_grid[offsets[1:]] = vals[1:] - vals[:-1]
-                    else:
-                        diff_grid = self._time_grid(diff_col, sl)
-                    _fill_iv_diff(z_diff, diff_grid)
-                Z_g[: self.T_span, col_idx] = z_diff
-                col_idx += 1
-
-            if include_in_level:
-                z_level = np.zeros(self.T_span, dtype=np.float64)
-                if var_name == "_cons":
-                    z_level[:] = 1.0
-                else:
-                    level_grid = self._time_grid(var_name, sl)
-                    _fill_iv_level(z_level, level_grid)
-                Z_g[self.T_span :, col_idx] = z_level
-
-            Z_iv_list.append(Z_g)
-
-        return np.vstack(Z_iv_list)
+        transformed = self._column_arrays.get(diff_col)
+        is_cons = var_name == "_cons"
+        if include_in_diff and not is_cons and transformed is None and orthogonal and self._layout.n_units:
+            raise missing_fod_error(var_name)
+        return iv_instruments(
+            self._layout,
+            None if is_cons else self._column_arrays[var_name],
+            transformed,
+            include_in_diff=include_in_diff,
+            include_in_level=include_in_level,
+        )

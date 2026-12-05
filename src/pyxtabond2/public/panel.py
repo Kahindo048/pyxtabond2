@@ -10,6 +10,7 @@ deviations). Heavy operators use vectorized NumPy and Numba where appropriate.
 import pandas as pd
 import numpy as np
 
+from ..data.panel import Panel
 from ..data.transforms import _diff_group, _fod_group, _lag_group
 from ..data.transforms import scatter_to_grid  # noqa: F401  (re-exported, 0.0.4 path)
 
@@ -85,12 +86,6 @@ class PanelData:
         self.data = df_clean
         self._init_group_slices()
 
-        # Absolute time offset of every row (0 = the panel's global t_min),
-        # used by _lag_group/_diff_group to verify true calendar adjacency
-        # instead of assuming a group's own rows are gap-free.
-        times = self.data.index.get_level_values(self.time_col).to_numpy()
-        self._time_offsets = (times - times.min()).astype(np.int64)
-
     def __repr__(self) -> str:
         n_groups = self.data.index.get_level_values(self.id_col).nunique()
         times = self.data.index.get_level_values(self.time_col)
@@ -162,16 +157,22 @@ class PanelData:
         df_sorted.index = reference.data.index
         obj.data = df_sorted
         obj._sort_perm = reference._sort_perm
+        obj._layout = reference._layout
         obj._group_slices = reference._group_slices
         obj._time_offsets = reference._time_offsets
         return obj
 
     def _init_group_slices(self) -> None:
-        """Precompute contiguous row slices per panel group for vectorized operators."""
-        sizes = self.data.groupby(level=0, sort=False).size()
-        ends = sizes.cumsum().to_numpy(dtype=np.int64)
-        starts = ends - sizes.to_numpy(dtype=np.int64)
-        self._group_slices = [slice(int(s), int(e)) for s, e in zip(starts, ends)]
+        """Build the row layout: one contiguous slice per group, each row's time offset.
+
+        ``_time_offsets`` (0 = the panel's global t_min) lets _lag_group/_diff_group
+        check true calendar adjacency instead of assuming gap-free groups.
+        """
+        sizes = self.data.groupby(level=0, sort=False).size().to_numpy(dtype=np.int64)
+        times = self.data.index.get_level_values(self.time_col).to_numpy()
+        self._layout = Panel.from_sizes(sizes, times)
+        self._group_slices = list(self._layout.units())
+        self._time_offsets = self._layout.time
 
     def _transform_per_group(self, var_name: str, func) -> pd.Series:
         vals = self.data[var_name].to_numpy(dtype=np.float64, copy=False)

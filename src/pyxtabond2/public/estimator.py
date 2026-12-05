@@ -14,11 +14,13 @@ import numpy as np
 from ..estimation import tests as spec_tests
 from ..estimation.fit import accumulate_S, gmm_solve
 from ..estimation.variance import onestep_robust_variance
+from ..data.panel import numeric_columns
+from ..instruments.builder import instrument_matrix
+from ..instruments.stack import build_system
 from ..instruments.styles import normalize_gmm_styles, normalize_iv_styles
-from .builder import SystemGMMBuilder
 from .diff_sargan import compute_diff_sargan_tests
 from .engine import GMMEngine
-from .panel import PanelData, scatter_to_grid
+from .panel import PanelData
 from .results import PyXtabond2Results
 
 
@@ -251,53 +253,14 @@ class PyXtabond2:
             if 'D_' + v not in df_clean.columns:
                 df_clean['D_' + v] = panel.get_first_difference(v)
 
-        sys_builder = SystemGMMBuilder(panel)
-        Z_list = []
+        columns = numeric_columns(df_clean)
+        layout = panel._layout
+        Z_sys_full = instrument_matrix(
+            layout, columns, self._gmm_styles, self._iv_styles,
+            system=self.model_type == 'system', orthogonal=self.orthogonal,
+        )
 
-        # 1. Building Instrument Matrices (per-group lag/collapse/equation, see specs.py)
-        for grp in self._gmm_styles:
-            # Number of "level" (extra Blundell-Bond) instrument columns this
-            # group produces -- depends only on collapse, not on equation.
-            n_cols_level = 1 if grp.collapse else (T_span - 1)
-
-            for gvar in grp.variables:
-                Z_full = sys_builder.build_system_instruments(gvar, grp.lag, grp.collapse)
-                if self.model_type == 'difference':
-                    # Difference GMM has no levels equation: keep diff-instrument columns only.
-                    Z_list.append(Z_full[:, :-n_cols_level])
-                elif grp.equation == 'diff':
-                    Z_list.append(Z_full[:, :-n_cols_level])
-                elif grp.equation == 'level':
-                    Z_list.append(Z_full[:, -n_cols_level:])
-                else:  # 'both'
-                    Z_list.append(Z_full)
-
-        for grp in self._iv_styles:
-            include_diff = grp.equation in ('both', 'diff')
-            include_lvl = (self.model_type == 'system') and grp.equation in ('both', 'level')
-
-            for ivar in grp.variables:
-                Z_iv = sys_builder.build_iv_instruments(
-                    ivar, include_in_diff=include_diff, include_in_level=include_lvl, orthogonal=self.orthogonal
-                )
-
-                # --- XTABOND2 SECRET FOR STANDARD IVs ---
-                # In System GMM, iv() combines the difference and the level into A SINGLE column!
-                if include_lvl and include_diff and Z_iv.shape[1] > 1:
-                    Z_iv = np.sum(Z_iv, axis=1, keepdims=True)
-
-                Z_list.append(Z_iv)
-
-        if '_cons' not in self.iv_vars and self.model_type == 'system':
-            Z_list.append(sys_builder.build_iv_instruments('_cons', include_in_diff=False, include_in_level=True, orthogonal=self.orthogonal))
-
-        Z_sys_full = np.hstack(Z_list)
-
-        # 2. Stacking Y and X (numpy slices — no per-group pandas .loc)
-        Y_stacked, X_stacked, Z_stacked = [], [], []
-        Y_lvl_list, X_lvl_list = [], []
-        group_ids_list, is_level_list, t_idx_list = [], [], []
-        cluster_ids_list = [] if self.cluster is not None else None
+        cluster_codes = None
         if self.cluster is not None:
             # The clustering variable may be a regular column, or the panel
             # id/time itself (moved into the MultiIndex by PanelData).
@@ -309,147 +272,23 @@ class PyXtabond2:
             cluster_codes, _ = pd.factorize(cluster_raw, sort=False)
 
         x_names_final = self.x_vars + ['_cons'] if self.model_type == 'system' else self.x_vars
-        time_vals = df_clean.index.get_level_values(self.time_col).to_numpy(dtype=np.int64)
-        time_off = time_vals - t_min
-        group_vals = df_clean.index.get_level_values(0).to_numpy()
-        # Skip non-numeric columns (e.g. a string cluster() variable riding
-        # along) -- only named lookups below matter, and those are all numeric.
-        col_data = {}
-        for c in df_clean.columns:
-            try:
-                col_data[c] = df_clean[c].to_numpy(dtype=np.float64, copy=False)
-            except (ValueError, TypeError):
-                continue
-        dep_trans = trans_prefix + dep_var_custom
-        n_x = len(self.x_vars)
-
-        for gi, sl in enumerate(panel._group_slices):
-            g = group_vals[sl.start]
-            t_off_g = time_off[sl]
-
-            # A group's own row count can be < T_span (a missing (id,time)
-            # row, not just a missing value within a present row) -- t_off_g
-            # then no longer runs 0..T_span-1, so masks must be indexed into
-            # Z_block by absolute offset (t_off_g[mask]), never by local
-            # position (mask alone), or the two go out of sync silently or
-            # (when lengths differ) raise an IndexError.
-            mask_diff = t_off_g >= 1
-            # A standard IV variable's own missing value drops the whole
-            # equation-row (xtabond2.mata:260, rowmissing(Z_IV)) -- distinct
-            # from a GMM-style instrument's missing value, which only zeros
-            # that one instrument cell (already handled by gmm_builder.py's
-            # scatter-then-guard construction, untouched here).
-            for iv_grp in self._iv_styles:
-                if iv_grp.equation in ('both', 'diff'):
-                    for ivar in iv_grp.variables:
-                        mask_diff &= ~np.isnan(col_data[trans_prefix + ivar][sl])
-            cluster_off_g = cluster_codes[sl] if self.cluster is not None else None
-
-            y_diff = col_data[dep_trans][sl][mask_diff].reshape(-1, 1)
-            t_diff = t_off_g[mask_diff]
-
-            # y_lvl/X_lvl feed only engine.py::compute_ar's orthogonal-model
-            # branch, which re-differences them itself for the AR-test
-            # (diagnostics.py's Diff-Sargan refit forwards them but never
-            # calls compute_ar, so it never reads them either). Skip building
-            # them entirely when orthogonal=False (the default, and what
-            # most specs use): otherwise this dense scatter_to_grid per
-            # group per x_var/dep_var runs on every fit for values
-            # nothing downstream will ever read. Built dense (T_span-long,
-            # NaN at genuinely absent periods) so that a positional diff in
-            # compute_ar is a true calendar-time diff regardless of
-            # gaps/attrition -- otherwise identical row selection to before
-            # (mask_diff-restricted for Difference GMM, unrestricted for
-            # System GMM).
-            if self.orthogonal:
-                if self.model_type == 'difference':
-                    y_lvl_g = scatter_to_grid(col_data[dep_var_custom][sl][mask_diff], t_off_g[mask_diff], T_span).reshape(-1, 1)
-                    X_lvl_g = np.column_stack(
-                        [scatter_to_grid(col_data[x][sl][mask_diff], t_off_g[mask_diff], T_span) for x in self.x_vars]
-                    ) if n_x else np.zeros((T_span, 0))
-                else:
-                    y_lvl_g = scatter_to_grid(col_data[dep_var_custom][sl], t_off_g, T_span).reshape(-1, 1)
-                    X_lvl_g = np.column_stack(
-                        [scatter_to_grid(col_data[x][sl], t_off_g, T_span) for x in self.x_vars]
-                    ) if n_x else np.zeros((T_span, 0))
-                Y_lvl_list.append(y_lvl_g)
-                X_lvl_list.append(X_lvl_g)
-
-            z_base = gi * 2 * T_span
-            Z_block = Z_sys_full[z_base: z_base + 2 * T_span]
-
-            if self.model_type == 'system':
-                n_d = int(np.sum(mask_diff))
-                if n_x:
-                    X_diff = np.column_stack([col_data[trans_prefix + x][sl][mask_diff] for x in self.x_vars] + [np.zeros(n_d)])
-                else:
-                    X_diff = np.zeros((n_d, 1))
-
-                # Same base formula as mask_diff (t_off_g >= 1) -- confirmed
-                # by stata_validation against real Stata (arlevels included)
-                # -- but its own, level-relevant standard-IV extension, since
-                # a diff-only iv() shouldn't gate the level equation or vice
-                # versa. Reduces to exactly mask_diff on every spec validated
-                # so far (no iv_var is ever missing there), so this is a
-                # no-op on all existing behavior.
-                mask_level = t_off_g >= 1
-                for iv_grp in self._iv_styles:
-                    if iv_grp.equation in ('both', 'level'):
-                        for ivar in iv_grp.variables:
-                            mask_level &= ~np.isnan(col_data[ivar][sl])
-                y_level = col_data[dep_var_custom][sl][mask_level].reshape(-1, 1)
-                n_l = int(np.sum(mask_level))
-                if n_x:
-                    X_level = np.column_stack([col_data[x][sl][mask_level] for x in self.x_vars] + [np.ones(n_l)])
-                else:
-                    X_level = np.ones((n_l, 1))
-                t_level = t_off_g[mask_level]
-
-                Z_g_diff = Z_block[:T_span][t_off_g[mask_diff]]
-                Z_g_level = Z_block[T_span:][t_off_g[mask_level]]
-
-                Y_stacked.append(np.vstack([y_diff, y_level]))
-                X_stacked.append(np.vstack([X_diff, X_level]))
-                Z_stacked.append(np.vstack([Z_g_diff, Z_g_level]))
-
-                group_ids_list.extend([g] * (n_d + n_l))
-                is_level_list.extend([False] * n_d + [True] * n_l)
-                t_idx_list.extend(t_diff)
-                t_idx_list.extend(t_level + T_span)
-                if self.cluster is not None:
-                    cluster_ids_list.extend(cluster_off_g[mask_diff])
-                    cluster_ids_list.extend(cluster_off_g[mask_level])
-            else:
-                X_diff = np.column_stack([col_data[trans_prefix + x][sl][mask_diff] for x in self.x_vars]) if n_x else np.zeros((len(y_diff), 0))
-                Z_g_diff = Z_block[:T_span][t_off_g[mask_diff]]
-                n_d = len(y_diff)
-                Y_stacked.append(y_diff)
-                X_stacked.append(X_diff)
-                Z_stacked.append(Z_g_diff)
-                group_ids_list.extend([g] * n_d)
-                is_level_list.extend([False] * n_d)
-                t_idx_list.extend(t_diff)
-                if self.cluster is not None:
-                    cluster_ids_list.extend(cluster_off_g[mask_diff])
-
-        Y_sys = np.vstack(Y_stacked)
-        X_sys = np.vstack(X_stacked)
-        Z_sys = np.vstack(Z_stacked)
-
-        group_ids = np.array(group_ids_list)
-        is_level = np.array(is_level_list)
-        t_index = np.array(t_idx_list)
-        cluster_ids = np.array(cluster_ids_list) if self.cluster is not None else None
+        gmm_system = build_system(
+            panel=layout, Z_full=Z_sys_full, columns=columns,
+            dep_var=dep_var_custom, x_vars=self.x_vars, iv_styles=self._iv_styles,
+            system=self.model_type == 'system', orthogonal=self.orthogonal,
+            unit_labels=df_clean.index.get_level_values(0).to_numpy(),
+            cluster_codes=cluster_codes,
+        )
 
         # 3. Launching the Engine with correct options
         engine = GMMEngine(
-            Y_sys, X_sys, Z_sys,
-            group_ids=group_ids, is_level=is_level,
+            gmm_system.y, gmm_system.X, gmm_system.Z,
+            group_ids=gmm_system.group_ids, is_level=gmm_system.is_level,
             small=self.small, orthogonal=self.orthogonal,
-            t_index=t_index, T_span=T_span,
-            y_lvl=Y_lvl_list, X_lvl=X_lvl_list,
+            t_index=gmm_system.t_index, T_span=T_span,
+            y_lvl=gmm_system.y_lvl, X_lvl=gmm_system.X_lvl,
             h=self.h, artests=self.artests, arlevels=self.arlevels,
-            cluster_ids=cluster_ids,
+            cluster_ids=gmm_system.cluster_ids,
         )
 
         if self.twostep:

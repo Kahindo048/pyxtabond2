@@ -1,0 +1,84 @@
+"""Panel layout: rows sorted by (unit, time), units delimited by offsets.
+
+:class:`Panel` holds only the layout (where each unit's rows are, and each row's calendar
+period); the values stay in plain float arrays keyed by column name (:func:`numeric_columns`).
+The 0.0.4 :class:`~pyxtabond2.public.panel.PanelData` builds one from its sorted MultiIndex.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Iterator
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+
+from .transforms import scatter_to_grid
+
+# Stata: xtabond2.mata:118-172 (panelsetup() and the per-unit calendar grid)
+
+
+@dataclass(frozen=True)
+class Panel:
+    """Unit ``g`` holds rows ``offsets[g]:offsets[g + 1]``; ``time`` is period - ``t_min``."""
+
+    offsets: np.ndarray
+    time: np.ndarray
+    t_min: int
+    T_span: int
+
+    @classmethod
+    def from_sizes(cls, unit_sizes: np.ndarray, times: np.ndarray) -> Panel:
+        """Layout of rows already sorted by (unit, time), from each unit's row count."""
+        offsets = np.zeros(len(unit_sizes) + 1, dtype=np.int64)
+        np.cumsum(np.asarray(unit_sizes, dtype=np.int64), out=offsets[1:])
+        t_min = int(times.min())
+        T_span = int(times.max()) - t_min + 1
+        return cls(offsets, (times - t_min).astype(np.int64), t_min, T_span)
+
+    @property
+    def n_units(self) -> int:
+        """Number of units."""
+        return len(self.offsets) - 1
+
+    def rows(self, g: int) -> slice:
+        """Rows of unit ``g``."""
+        return slice(int(self.offsets[g]), int(self.offsets[g + 1]))
+
+    def units(self) -> Iterator[slice]:
+        """Rows of every unit, in order."""
+        for g in range(self.n_units):
+            yield self.rows(g)
+
+    def grid(self, values: np.ndarray, rows: slice) -> np.ndarray:
+        """One unit's values on its calendar grid of length ``T_span`` (NaN where absent)."""
+        return scatter_to_grid(values[rows], self.time[rows], self.T_span)
+
+    def diff_grid(self, values: np.ndarray, rows: slice) -> np.ndarray:
+        """First difference row to row of one unit, on the calendar grid.
+
+        Each row minus the unit's previous row, placed at the later row's period: the 0.0.4
+        fallback when no ``D_`` column was computed (it does not check that the two rows are
+        adjacent periods).
+        """
+        offsets = self.time[rows]
+        vals = values[rows]
+        grid = np.full(self.T_span, np.nan, dtype=np.float64)
+        if len(vals) > 1:
+            grid[offsets[1:]] = vals[1:] - vals[:-1]
+        return grid
+
+
+def numeric_columns(df: pd.DataFrame) -> dict[str, np.ndarray]:
+    """Columns of ``df`` as float64 arrays, without copy; non-numeric columns are left out.
+
+    A string ``cluster()`` variable riding along in the frame is never read by name as a
+    number, so a failed conversion only means "not used here".
+    """
+    out: dict[str, np.ndarray] = {}
+    for col in df.columns:
+        try:
+            out[col] = df[col].to_numpy(dtype=np.float64, copy=False)
+        except (ValueError, TypeError):  # noqa: PERF203  (once per column)
+            continue
+    return out
