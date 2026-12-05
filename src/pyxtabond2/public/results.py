@@ -9,6 +9,7 @@ from datetime import datetime
 
 from ..reporting.latex import _escape_latex  # noqa: F401 (0.0.4 path pyxtabond2.results._escape_latex)
 from ..reporting.latex import diagnostics_frame, results_frame, results_to_latex
+from ..reporting.selection import plot_criteria, selection_frame, selection_latex, selection_text
 from ..reporting.summary import header_table, params_table, summary_text
 from ..reporting.word import results_to_word
 
@@ -251,3 +252,100 @@ class PyXtabond2Results:
             If False, generates minimalist academic tables. Default is False.
         """
         results_to_word(self, filepath=filepath, full_output=full_output)
+
+
+class LagSelectionResult:
+    """
+    Result of :func:`~pyxtabond2.select_lags`: every candidate and the choice of each criterion.
+
+    Attributes
+    ----------
+    fit : LagSelectionFit
+        The candidates as computed (orders, sample, J, AR tests, criteria, flags).
+    criterion : str
+        The criterion of ``selected`` and ``best_model()``.
+    table : pandas.DataFrame
+        One row per candidate (see :meth:`summary`).
+    selected : dict or None
+        Lag orders chosen by ``criterion``, by variable (``None``: no eligible candidate).
+    choices : dict
+        Lag orders chosen by each criterion (``bic``, ``hqic``, ``aic``, ``sequential``).
+    """
+
+    def __init__(self, fit, refit):
+        self.fit = fit
+        self.criterion = fit.criterion
+        self._refit = refit
+
+    def __repr__(self) -> str:
+        return (f"<LagSelectionResult: {len(self.fit.candidates)} candidates for "
+                f"{self.fit.dep_var}, {self.criterion} selects {self._orders(self.fit.selected)}>")
+
+    __str__ = __repr__
+
+    def _orders(self, index):
+        return None if index is None else dict(self.fit.candidates[index].orders)
+
+    @property
+    def table(self):
+        """One row per candidate: orders, sample, J, AR(1)/AR(2) p-values, MMSC, flags, choice."""
+        return selection_frame(self.fit)
+
+    @property
+    def selected(self):
+        """Lag orders chosen by ``criterion`` (``None`` when no candidate is eligible)."""
+        return self._orders(self.fit.selected)
+
+    @property
+    def choices(self):
+        """Lag orders chosen by each criterion: ``bic``, ``hqic``, ``aic``, ``sequential``."""
+        return {name: self._orders(i) for name, i in self.fit.choices.items()}
+
+    @property
+    def selected_regressors(self):
+        """Regressors of the chosen candidate, as passed to ``PyXtabond2`` (``x_vars``)."""
+        index = self.fit.selected
+        return None if index is None else list(self.fit.candidates[index].regressors)
+
+    def summary(self) -> None:
+        """Print the candidates table and the choice of every criterion."""
+        print(selection_text(self.fit))
+
+    def to_latex(self, filepath=None):
+        """
+        Return the candidates table as a LaTeX (booktabs) table, written to ``filepath`` if given.
+        """
+        tex = selection_latex(self.fit)
+        if filepath is not None:
+            with open(filepath, "w", encoding="utf-8") as fh:
+                fh.write(tex)
+        return tex
+
+    def best_model(self, criterion=None):
+        """
+        Re-estimate the chosen candidate on its full sample, with every diagnostic.
+
+        The criteria compare the candidates on their common sample; the model returned here
+        uses every observation available to it, so its estimates can differ from those of
+        the selection (as Stata's ``xtabond2`` run again without ``if`` would).
+
+        Parameters
+        ----------
+        criterion : str, optional
+            'bic', 'hqic', 'aic' or 'sequential'; default: the selection's criterion.
+
+        Returns
+        -------
+        PyXtabond2Results
+        """
+        name = self.criterion if criterion is None else criterion
+        if name not in self.fit.choices:
+            raise ValueError(f"criterion must be one of {', '.join(self.fit.choices)}.")
+        index = self.fit.choices[name]
+        if index is None:
+            raise ValueError(f"No eligible candidate for criterion {name!r}.")
+        return self._refit(self.fit.candidates[index].regressors)
+
+    def plot(self, ax=None):
+        """Plot the MMSC of every candidate (needs matplotlib); return the axes."""
+        return plot_criteria(self.fit, ax=ax)

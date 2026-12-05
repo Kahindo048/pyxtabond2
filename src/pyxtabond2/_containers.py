@@ -2,7 +2,8 @@
 
 :class:`GMMFit` holds everything the estimation produced (the arrays actually used, the
 one-step and two-step estimates and the variances), enough to rebuild every attribute of the
-0.0.4 ``res.engine``; :class:`Diagnostics` holds the specification tests.
+0.0.4 ``res.engine``; :class:`Diagnostics` holds the specification tests. :class:`CandidateFit`
+and :class:`LagSelectionFit` hold a lag selection (plan block G).
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from typing import Any
 
 import numpy as np
 
-__all__ = ["Diagnostics", "GMMFit"]
+__all__ = ["CandidateFit", "Diagnostics", "GMMFit", "LagSelectionFit"]
 
 
 @dataclass(frozen=True)
@@ -120,3 +121,69 @@ class Diagnostics:
         if self.diff_sargan is not None:
             out["diff_sargan"] = self.diff_sargan
         return out
+
+
+@dataclass(frozen=True)
+class CandidateFit:
+    """One candidate of a lag selection: its lag orders, sample, overidentification and AR tests.
+
+    ``orders`` maps each selected variable to its number of lags (lags 1 to p of the dependent
+    variable, 0 to q of a regressor). ``regressors`` are the names passed to the model (Stata's
+    operators, ``L(1/2).y``), ``x_names`` the coefficients' names. ``j_stat`` / ``j_p``: Hansen
+    (two-step, one-step robust) or Sargan (one-step); ``criteria``: the MMSC values by name
+    (``bic``, ``hqic``, ``aic``). ``last_lag_p``: p-value of each variable's deepest lag, as in
+    the coefficient table. ``flags``: reasons the candidate fails a validity filter (``ar2``,
+    ``hansen``, ``instruments``); ``error``: why it could not be estimated (then every number
+    is NaN).
+    """
+
+    orders: dict[str, int]
+    regressors: tuple[str, ...]
+    x_names: tuple[str, ...]
+    n_obs: int
+    n_groups: int
+    n_instruments: int
+    k: int
+    j_stat: float
+    j_p: float
+    ar: dict[int, tuple[float, float]]
+    beta: np.ndarray
+    se: np.ndarray
+    last_lag_p: dict[str, float]
+    criteria: dict[str, float]
+    flags: tuple[str, ...] = ()
+    error: str | None = None
+
+    @property
+    def valid(self) -> bool:
+        """Estimated and passing every validity filter."""
+        return self.error is None and not self.flags
+
+
+@dataclass(frozen=True)
+class LagSelectionFit:
+    """A lag selection: every candidate and the choice of each criterion.
+
+    ``choices`` maps ``bic``, ``hqic``, ``aic`` and ``sequential`` to the index of the chosen
+    candidate (``None`` when no candidate is eligible); ``criterion`` names the one reported
+    as *the* choice. ``sequential_path``: the candidates the sequential method went through,
+    from the most general. ``j_name``: ``"Hansen"`` or ``"Sargan"``. ``require``: the filters
+    that exclude a candidate from the choice.
+    """
+
+    dep_var: str
+    variables: tuple[str, ...]
+    ranges: dict[str, tuple[int, ...]]
+    candidates: tuple[CandidateFit, ...]
+    criterion: str
+    choices: dict[str, int | None]
+    sequential_path: tuple[int, ...]
+    common_sample: bool
+    j_name: str
+    alpha: float
+    require: tuple[str, ...]
+
+    @property
+    def selected(self) -> int | None:
+        """Index of the candidate chosen by ``criterion``."""
+        return self.choices[self.criterion]

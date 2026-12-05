@@ -30,6 +30,7 @@ classifiers = [
 
 [project.optional-dependencies]
 export = ["python-docx>=0.8"]
+plot = ["matplotlib>=3.5"]  # LagSelectionResult.plot()
 dev = [
     "pytest>=8.0",
     "pytest-benchmark>=4.0",
@@ -129,7 +130,7 @@ ignore_missing_imports = false
 # warn_return_any, strict_equality...) au fur et à mesure de leur création (A.5.3).
 
 [[tool.mypy.overrides]]
-module = ["numba", "numba.*", "scipy.*", "pandas.*", "docx.*", "statsmodels.*", "threadpoolctl.*"]
+module = ["numba", "numba.*", "scipy.*", "pandas.*", "docx.*", "statsmodels.*", "threadpoolctl.*", "matplotlib", "matplotlib.*"]
 ignore_missing_imports = true
 
 # ---------------------------------------------------------------- import-linter
@@ -176,7 +177,7 @@ forbidden_modules = [
     "pyxtabond2.data",
     "pyxtabond2.instruments",
     "pyxtabond2.estimation",
-    # + "pyxtabond2.selection" (bloc G) à sa création
+    "pyxtabond2.selection",
     "numba",
     "scipy",
 ]

@@ -130,6 +130,30 @@ def collect_api() -> dict:
     return api
 
 
+def api_breaks(reference: dict, current: dict) -> list[str]:
+    """Removals and changes of ``reference`` in ``current``; additions are allowed.
+
+    A class may gain methods (``PyXtabond2.select_lags``, plan decision D5); every method it
+    had keeps its signature.
+    """
+    breaks = []
+    for module, names in reference.items():
+        if module not in current:
+            breaks.append(f"module {module} no longer importable")
+            continue
+        for name, desc in names.items():
+            now = current[module].get(name)
+            if now is None:
+                breaks.append(f"{module}.{name} removed")
+            elif desc.get("kind") == "class" and now.get("kind") == "class":
+                for mname, sig in desc["methods"].items():
+                    if now["methods"].get(mname) != sig:
+                        breaks.append(f"{module}.{name}.{mname} removed or changed")
+            elif now != desc:
+                breaks.append(f"{module}.{name} changed")
+    return breaks
+
+
 # ---------------------------------------------------------------------------
 # Numerical and text outputs
 # ---------------------------------------------------------------------------
@@ -356,7 +380,7 @@ def main(argv):
     ref_out = json.loads(OUT_PATH.read_text(encoding="utf-8"))
     if mode == "recapture":
         return _recapture(ref_out, set(argv[2:]))
-    api_ok = collect_api() == ref_api
+    api_ok = not api_breaks(ref_api, collect_api())
     numeric_keys = ("beta", "se", "t_stats", "p_values", "ci_lower", "ci_upper", "diag")
     new_out = collect_outputs()
     ref_num = {k: {f: v[f] for f in numeric_keys} for k, v in ref_out.items()}
@@ -370,7 +394,7 @@ def main(argv):
         for f in ref_out[k]
         if f not in numeric_keys and ref_out[k][f] != new_out.get(k, {}).get(f)
     ]
-    print(f"API identical: {api_ok}")
+    print(f"API unchanged (additions allowed): {api_ok}")
     print(f"numbers: {same}/{total} bit-identical; {len(bad)} differ beyond 1e-10 relative")
     print(f"texts/attributes differing: {len(text_bad)}")
     for item in (bad + text_bad)[:20]:

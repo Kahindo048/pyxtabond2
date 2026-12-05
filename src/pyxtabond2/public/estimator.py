@@ -292,6 +292,32 @@ class PyXtabond2:
             time_col=self.time_col
         )
 
+    def select_lags(self, lags, *, criterion='bic', common_sample=True, require=(), alpha=0.05):
+        """
+        Choose the lag orders of this model by Andrews and Lu's (2001) criteria.
+
+        The model's ``x_vars`` stay in every candidate; ``lags`` adds the selected lags (see
+        :func:`pyxtabond2.select_lags`, whose other arguments are this model's options).
+
+        Returns
+        -------
+        LagSelectionResult
+        """
+        from .select_lags import run_selection
+
+        model_args = {
+            'id_col': self.id_col, 'time_col': self.time_col, 'dep_var': self.dep_var,
+            'gmm': self._gmm_styles, 'iv': self._iv_styles, 'model_type': self.model_type,
+            'twostep': self.twostep, 'robust': self.robust,
+            'lag_limits_diff': self.lag_limits_diff, 'collapse': self.collapse,
+            'orthogonal': self.orthogonal, 'small': self.small, 'h': self.h,
+            'artests': self.artests, 'arlevels': self.arlevels, 'cluster': self.cluster,
+        }
+        return run_selection(
+            self.df, self._spec(self.dep_var), lags, model_args, criterion=criterion,
+            common_sample=common_sample, require=require, alpha=alpha,
+        )
+
     def _spec(self, dep_var, x_vars=None, gmm_styles=None, iv_styles=None):
         """The model as an :class:`Xtabond2Spec`, from the attributes as they are now.
 

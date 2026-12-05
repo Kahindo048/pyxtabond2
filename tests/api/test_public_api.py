@@ -16,7 +16,14 @@ import json
 
 import pytest
 
-from .api_baseline import API_PATH, OUT_PATH, collect_api, collect_outputs, compare_numbers
+from .api_baseline import (
+    API_PATH,
+    OUT_PATH,
+    api_breaks,
+    collect_api,
+    collect_outputs,
+    compare_numbers,
+)
 
 NUMERIC_KEYS = ("beta", "se", "t_stats", "p_values", "ci_lower", "ci_upper", "diag")
 
@@ -33,13 +40,9 @@ def reference_outputs():
 
 def test_public_api_unchanged():
     reference = json.loads(API_PATH.read_text(encoding="utf-8"))
-    current = collect_api()
-    for module, names in reference.items():
-        assert module in current, f"module {module} no longer importable"
-        for name, desc in names.items():
-            assert name in current[module], f"{module}.{name} removed"
-            assert current[module][name] == desc, f"{module}.{name} changed"
-    # Additions are allowed; removals and changes are not.
+    # Additions are allowed (new names, new methods); removals and changes are not.
+    breaks = api_breaks(reference, collect_api())
+    assert not breaks, breaks
 
 
 def test_numbers_unchanged(outputs, reference_outputs):

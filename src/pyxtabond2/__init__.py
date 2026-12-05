@@ -8,6 +8,7 @@ This package replicates the core econometric functionality of Stata's
 * Two-step estimation with Windmeijer (2005) finite-sample correction
 * Forward orthogonal deviations (Arellano & Bover, 1995)
 * Collapsed instruments and per-group instrument options (``GMMStyle``/``IVStyle``)
+* Choice of the lag orders by Andrews and Lu's (2001) criteria (:func:`select_lags`)
 * Publication-ready tables via :class:`~pyxtabond2.exporter.GMMStargazer`
 
 References
@@ -33,6 +34,8 @@ __author__ = "Frederick Kahindo"
 __all__ = [
     "PyXtabond2",
     "PyXtabond2Results",
+    "LagSelectionResult",
+    "select_lags",
     "PanelData",
     "GMMStargazer",
     "GMMStyle",
@@ -47,6 +50,8 @@ __all__ = [
 _LAZY_NAMES = {
     "PyXtabond2": "pyxtabond2.public.estimator",
     "PyXtabond2Results": "pyxtabond2.public.results",
+    "LagSelectionResult": "pyxtabond2.public.results",
+    "select_lags": "pyxtabond2.public.select_lags",
     "PanelData": "pyxtabond2.public.panel",
     "GMMStargazer": "pyxtabond2.reporting.stargazer",
     "GMMStyle": "pyxtabond2.instruments.styles",
@@ -91,5 +96,6 @@ if TYPE_CHECKING:
     from .instruments.styles import GMMStyle, IVStyle
     from .public.estimator import PyXtabond2
     from .public.panel import PanelData
-    from .public.results import PyXtabond2Results
+    from .public.results import LagSelectionResult, PyXtabond2Results
+    from .public.select_lags import select_lags
     from .reporting.stargazer import GMMStargazer
