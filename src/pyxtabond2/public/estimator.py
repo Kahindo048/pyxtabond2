@@ -10,9 +10,10 @@ algebra to :class:`~pyxtabond2.engine.GMMEngine`, and returns
 
 import pandas as pd
 import numpy as np
-import scipy.stats as stats
 
-from ..core.gmm import _accumulate_ZeZe
+from ..estimation import tests as spec_tests
+from ..estimation.fit import accumulate_S, gmm_solve
+from ..estimation.variance import onestep_robust_variance
 from ..instruments.styles import normalize_gmm_styles, normalize_iv_styles
 from .builder import SystemGMMBuilder
 from .diff_sargan import compute_diff_sargan_tests
@@ -464,11 +465,8 @@ class PyXtabond2:
             # One-step
             beta = engine.estimate_one_step()
             if self.robust:
-                S1_robust = _accumulate_ZeZe(engine.Z, engine.e1, engine._cluster_masks)
-
-                XZ = engine.X.T @ engine.Z
-                meat = XZ @ engine.W1 @ S1_robust @ engine.W1 @ XZ.T
-                V1_rob = engine.V1 @ meat @ engine.V1
+                S1_robust = accumulate_S(engine.Z, engine.e1, engine._clusters)
+                V1_rob = onestep_robust_variance(engine.X, engine.Z, engine.W1, engine.V1, S1_robust)
 
                 if self.small:
                     # xtabond2.mata:562-566 -- one-step-robust (like two-step) uses
@@ -489,15 +487,10 @@ class PyXtabond2:
                     # Diagnostic-only (never feeds beta/se above) -- skipped
                     # entirely when full_diagnostics=False.
                     W2_hansen = np.linalg.pinv(S1_robust)
-                    Zy = engine.Z.T @ engine.y
-                    XZ_W2_ZX = XZ @ W2_hansen @ XZ.T
-                    V2_hansen = np.linalg.pinv((XZ_W2_ZX + XZ_W2_ZX.T) / 2.0)
-                    beta2_hansen = V2_hansen @ XZ @ W2_hansen @ Zy
-                    e2_hansen = engine.y - engine.X @ beta2_hansen
-
-                    hansen_stat = (e2_hansen.T @ engine.Z @ W2_hansen @ engine.Z.T @ e2_hansen)[0, 0]
+                    _, _, e2_hansen = gmm_solve(engine.X, engine.Z, engine.y, W2_hansen)
+                    hansen_stat = spec_tests.j_statistic(e2_hansen, engine.Z, W2_hansen)
                     df_tests = engine.n_instruments - engine.k_vars
-                    hansen_p = 1.0 - stats.chi2.cdf(hansen_stat, df_tests) if df_tests > 0 else np.nan
+                    hansen_p = spec_tests.chi2_p(hansen_stat, df_tests)
                     engine.hansen_1step_robust = (hansen_stat, hansen_p)
             else:
                 # Non-Robust One-Step (Homoscedastic)

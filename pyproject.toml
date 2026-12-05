@@ -94,7 +94,8 @@ convention = "numpy"
 # Code de 0.0.4 déplacé tel quel dans la nouvelle structure (A.5.3) : il sera réécrit
 # aux règles complètes pendant le bloc E (estimation/, kernels/moments...). Liste à vider.
 "src/pyxtabond2/public/*.py" = ["D", "ANN", "E501", "C90", "N", "UP", "SIM", "B", "PERF", "NPY", "E701", "E702", "E741", "I"]
-"src/pyxtabond2/core/*.py" = ["D", "ANN", "E501", "C90", "N", "UP", "SIM", "B", "PERF", "NPY", "E701", "E702", "E741", "I"]
+"src/pyxtabond2/core/hmatrix.py" = ["D", "ANN", "E501", "C90", "N", "UP", "SIM", "B", "PERF", "NPY", "E701", "E702", "E741", "I"]
+"src/pyxtabond2/core/linalg.py" = ["D", "ANN", "E501", "C90", "N", "UP", "SIM", "B", "PERF", "NPY", "E701", "E702", "E741", "I"]
 "src/pyxtabond2/data/transforms.py" = ["D", "ANN", "E501", "C90", "N", "UP", "SIM", "B", "PERF", "NPY", "E701", "E702", "E741", "I"]
 "src/pyxtabond2/data/io.py" = ["D", "ANN", "E501", "C90", "N", "UP", "SIM", "B", "PERF", "NPY", "E701", "E702", "E741", "I"]
 "src/pyxtabond2/instruments/styles.py" = ["D", "ANN", "E501", "C90", "N", "UP", "SIM", "B", "PERF", "NPY", "E701", "E702", "E741", "I"]
@@ -106,7 +107,8 @@ quote-style = "double"
 # pour suivre le déplacement ; formaté quand il est réécrit (bloc E).
 exclude = [
     "src/pyxtabond2/public/*.py",
-    "src/pyxtabond2/core/*.py",
+    "src/pyxtabond2/core/hmatrix.py",
+    "src/pyxtabond2/core/linalg.py",
     "src/pyxtabond2/data/transforms.py",
     "src/pyxtabond2/data/io.py",
     "src/pyxtabond2/instruments/styles.py",
@@ -125,8 +127,7 @@ ignore_missing_imports = false
 # Code de 0.0.4 déplacé tel quel (Optional implicites, repli Numba silencieux) : réécrit
 # pendant le bloc E (et A.3.3 pour Numba). Liste à vider.
 [[tool.mypy.overrides]]
-module = ["pyxtabond2.public.engine", "pyxtabond2.public.estimator",
-          "pyxtabond2.public.builder"]
+module = ["pyxtabond2.public.estimator", "pyxtabond2.public.builder"]
 ignore_errors = true
 
 # Les couches de la nouvelle structure passeront en mode strict (disallow_untyped_defs,
@@ -171,11 +172,6 @@ allow_indirect_imports = true
 # Code de 0.0.4 déplacé tel quel (A.5.3) ; ces imports disparaissent au bloc E. Liste à vider.
 ignore_imports = [
     "pyxtabond2.public.builder -> pyxtabond2.kernels.instruments",
-    "pyxtabond2.public.diff_sargan -> pyxtabond2.core.gmm",
-    "pyxtabond2.public.engine -> pyxtabond2.core.gmm",
-    "pyxtabond2.public.engine -> pyxtabond2.core.hmatrix",
-    "pyxtabond2.public.engine -> pyxtabond2.core.linalg",
-    "pyxtabond2.public.estimator -> pyxtabond2.core.gmm",
 ]
 
 [[tool.importlinter.contracts]]

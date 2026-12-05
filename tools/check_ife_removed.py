@@ -32,6 +32,7 @@ ALLOWED_WORDS = {
     "factors",
     "_factor",
     "_cluster_qc_factor",
+    "cluster_qc_factor",
     "factorize",
     "proliferation",
     "proliferate",

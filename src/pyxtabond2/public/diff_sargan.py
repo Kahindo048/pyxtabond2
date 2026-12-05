@@ -8,9 +8,9 @@ statistic, following Stata's ``xtabond2`` (Roodman, 2009).
 """
 
 import numpy as np
-import scipy.stats as stats
 
-from ..core.gmm import _accumulate_ZeZe
+from ..estimation import tests as spec_tests
+from ..estimation.fit import accumulate_S, gmm_solve
 from .engine import GMMEngine
 
 
@@ -57,7 +57,7 @@ def compute_diff_sargan_tests(engine, *, model_type, iv_vars, twostep, robust, s
                 cluster_ids=getattr(engine, 'cluster_ids', None),
                 # engine.y/X/Z are already NaN-filtered, and Z_rest is a column
                 # subset of the same rows, so the group structure carries over unchanged.
-                group_structure=(engine._unique_groups, engine._group_masks),
+                group_structure=engine._groups,
                 # The full model was already identification-checked; removing a
                 # subset of instruments here only for a diagnostic refit isn't
                 # worth an extra full-Z rank SVD (the column-count guard above
@@ -74,32 +74,26 @@ def compute_diff_sargan_tests(engine, *, model_type, iv_vars, twostep, robust, s
             return
 
         if twostep or robust:
-            S_rest = _accumulate_ZeZe(engine_rest.Z, engine.e1, engine_rest._cluster_masks)
+            S_rest = accumulate_S(engine_rest.Z, engine.e1, engine_rest._clusters)
             try:
                 W2_rest = np.linalg.pinv(S_rest)
             except np.linalg.LinAlgError:
                 return
-
-            Zy_rest = engine_rest.Z.T @ engine_rest.y
-            XZ_rest = engine_rest.X.T @ engine_rest.Z
-            XZ_W2_ZX_rest = XZ_rest @ W2_rest @ XZ_rest.T
-            V2_rest = np.linalg.pinv((XZ_W2_ZX_rest + XZ_W2_ZX_rest.T) / 2.0)
-            beta2_rest = V2_rest @ XZ_rest @ W2_rest @ Zy_rest
-            e2_rest = engine_rest.y - engine_rest.X @ beta2_rest
-            stat_rest = (e2_rest.T @ engine_rest.Z @ W2_rest @ engine_rest.Z.T @ e2_rest)[0, 0]
+            _, _, e2_rest = gmm_solve(engine_rest.X, engine_rest.Z, engine_rest.y, W2_rest)
+            stat_rest = spec_tests.j_statistic(e2_rest, engine_rest.Z, W2_rest)
         else:
             engine_rest.estimate_one_step()
             sig2_full = getattr(engine, 'sig2_v_1step', 1.0)
-            stat_rest = (engine_rest.e1.T @ engine_rest.Z @ engine_rest.W1 @ engine_rest.Z.T @ engine_rest.e1)[0, 0] / sig2_full
+            stat_rest = spec_tests.j_statistic(engine_rest.e1, engine_rest.Z, engine_rest.W1) / sig2_full
 
         diff_stat = stat_full_c - stat_rest
         diff_df = df_full_c - df_rest
-        diff_p = 1.0 - stats.chi2.cdf(diff_stat, diff_df) if diff_df > 0 else np.nan
+        diff_p = spec_tests.chi2_p(diff_stat, diff_df)
 
         diff_sargan_results.append({
             'name': test_name,
             'stat_rest': stat_rest, 'df_rest': df_rest,
-            'p_rest': 1.0 - stats.chi2.cdf(stat_rest, df_rest) if df_rest > 0 else np.nan,
+            'p_rest': spec_tests.chi2_p(stat_rest, df_rest),
             'diff_stat': diff_stat, 'diff_df': diff_df, 'diff_p': diff_p,
         })
 
