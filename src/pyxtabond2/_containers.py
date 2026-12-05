@@ -34,8 +34,8 @@ class GMMFit:
     covariance (two-step S2, or the one-step robust S behind the Hansen test): S was singular.
     ``XZ`` (X'Z), ``Zy`` (Z'y) and ``S`` (that robust moment covariance, ``S_scale`` applied)
     are kept so that the tests do not compute them again, as are ``Ze1`` and ``Ze2`` (Z'e1,
-    Z'e2) when the fit computed them (``None`` in a view built from a ``GMMEngine``: they are
-    then computed where needed).
+    Z'e2) when the fit computed them, and ``A1`` (the sum of Z_i'H_iZ_i that ``W1`` inverts).
+    All are ``None`` in a view built from a ``GMMEngine``: they are then computed where needed.
     """
 
     y: np.ndarray
@@ -75,6 +75,7 @@ class GMMFit:
     S: np.ndarray | None = None
     Ze1: np.ndarray | None = None
     Ze2: np.ndarray | None = None
+    A1: np.ndarray | None = None
 
     @property
     def n_obs(self) -> int:

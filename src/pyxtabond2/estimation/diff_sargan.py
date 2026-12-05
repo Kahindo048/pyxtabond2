@@ -84,6 +84,8 @@ def _full_model(
             S = accumulate_S(fit.Z, fit.e1, fit.clusters)
             if fit.S_scale != 1.0:
                 S = S * fit.S_scale
+    elif fit.A1 is not None:
+        A1 = fit.A1
     else:
         A1 = initial_moments(
             fit.Z,

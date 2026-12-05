@@ -57,6 +57,8 @@ class PanelData:
     >>> print(panel.data.index.names)
     ['id', 'year']
     """
+
+    _group_slices_cache: list[slice] | None
     
     def __init__(self, df: pd.DataFrame, id_col: str, time_col: str):
         self.id_col = id_col
@@ -165,7 +167,7 @@ class PanelData:
         obj.data = df_sorted
         obj._sort_perm = reference._sort_perm
         obj._layout = reference._layout
-        obj._group_slices = reference._group_slices
+        obj._group_slices_cache = reference.__dict__.get("_group_slices_cache")
         obj._time_offsets = reference._time_offsets
         return obj
 
@@ -178,8 +180,16 @@ class PanelData:
         sizes = self.data.groupby(level=0, sort=False).size().to_numpy(dtype=np.int64)
         times = self.data.index.get_level_values(self.time_col).to_numpy()
         self._layout = Panel.from_sizes(sizes, times)
-        self._group_slices = list(self._layout.units())
         self._time_offsets = self._layout.time
+
+    @property
+    def _group_slices(self) -> list[slice]:
+        """One slice of rows per group, built on first use (F.2: most fits never read it)."""
+        cache = self.__dict__.get("_group_slices_cache")
+        if cache is None:
+            cache = list(self._layout.units())
+            self._group_slices_cache = cache
+        return cache
 
     def _transform_per_group(self, var_name: str, func) -> pd.Series:
         vals = self.data[var_name].to_numpy(dtype=np.float64, copy=False)

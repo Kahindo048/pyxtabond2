@@ -236,7 +236,7 @@ def fit(spec: Xtabond2Spec, system: GMMSystem, *, full_diagnostics: bool = True)
 
     units = Partition.from_labels(group_ids)
     clusters = Partition.from_labels(cluster_ids) if cluster_ids is not None else units
-    W1 = initial_weight(
+    A1 = initial_moments(
         Z,
         units,
         system=True,
@@ -245,6 +245,7 @@ def fit(spec: Xtabond2Spec, system: GMMSystem, *, full_diagnostics: bool = True)
         orthogonal=spec.orthogonal,
         t_index=t_index,
     )
+    W1 = _inv_or_pinv(A1)  # initial_weight, keeping A1 for the difference-in-Sargan tests
     # Once for the fit and its tests. Not one product Z'[X y]: Z'y by another order of sums
     # moves results by 1e-10 relative where S is singular (fewer clusters than instruments).
     XZ, Zy = X.T @ Z, Z.T @ y
@@ -274,6 +275,7 @@ def fit(spec: Xtabond2Spec, system: GMMSystem, *, full_diagnostics: bool = True)
         e1=e1,
         XZ=XZ,
         Zy=Zy,
+        A1=A1,
     )
     if spec.twostep:
         return _two_step_fit(spec, base)
