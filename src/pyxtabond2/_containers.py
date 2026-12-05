@@ -33,6 +33,8 @@ class GMMFit:
     difference-in-Hansen test drops column c of ``Z`` (``instruments.builder.ZColumns``).
     ``S_dropped`` counts the pivots ``invsym`` dropped when inverting the robust moment
     covariance (two-step S2, or the one-step robust S behind the Hansen test): S was singular.
+    ``V2_omitted`` counts the parameters the second step leaves unidentified (Mata's
+    ``diag0cnt(V2)``, the coefficients Stata reports as omitted), 0 without a second step.
     ``XZ`` (X'Z), ``Zy`` (Z'y) and ``S`` (that robust moment covariance, ``S_scale`` applied)
     are kept so that the tests do not compute them again, as are ``Ze1`` and ``Ze2`` (Z'e1,
     Z'e2) when the fit computed them, and ``A1`` (the sum of Z_i'H_iZ_i that ``W1`` inverts).
@@ -71,6 +73,7 @@ class GMMFit:
     S_scale: float = 1.0
     z_tests: np.ndarray | None = None
     S_dropped: int = 0
+    V2_omitted: int = 0
     XZ: np.ndarray | None = None
     Zy: np.ndarray | None = None
     S: np.ndarray | None = None

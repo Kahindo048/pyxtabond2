@@ -16,6 +16,7 @@ import scipy.linalg
 from .._containers import Diagnostics, GMMFit
 from ..core.gmm import z_cross
 from ..core.hmatrix import _build_H_diff, _xform_matrix
+from ..core.linalg import invsym_dropped
 from ..core.partition import Partition
 from .distributions import chi2_cdf, f_cdf, norm_cdf
 
@@ -94,12 +95,16 @@ def wald_test(
     if k_indep <= 0:
         return np.nan, 0, np.nan, "chi2"
 
-    U, s, Vh = scipy.linalg.svd(V)
-    tol = 1e-12
-    s_inv = np.zeros_like(s)
-    valid_idx = s > (tol * s.max())
-    s_inv[valid_idx] = 1.0 / s[valid_idx]
-    V_inv = (Vh.T * s_inv) @ U.T
+    # Stata's ``test`` of every coefficient, the constant included: b' invsym(V) b. With a
+    # regular V the 0.0.4 inverse is kept (same value, to the last bit).
+    V_inv, dropped = invsym_dropped(V)
+    if not dropped:
+        U, s, Vh = scipy.linalg.svd(V)
+        tol = 1e-12
+        s_inv = np.zeros_like(s)
+        valid_idx = s > (tol * s.max())
+        s_inv[valid_idx] = 1.0 / s[valid_idx]
+        V_inv = (Vh.T * s_inv) @ U.T
     wald_stat = (beta.T @ V_inv @ beta)[0, 0]
 
     if small:

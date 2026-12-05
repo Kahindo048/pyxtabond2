@@ -351,10 +351,19 @@ def compare_numbers(ref, new, rel=0.0, abs_=0.0):
     return total, same, bad
 
 
+def _changed(ref: dict, new: dict) -> bool:
+    """Tell whether one specification moved beyond the gate of ``compare``.
+
+    Numbers beyond 1e-10 relative, or any text: block F changed last bits everywhere.
+    """
+    _, _, bad = compare_numbers(ref, new, rel=1e-10, abs_=1e-20)
+    return bool(bad)
+
+
 def _recapture(ref_out: dict, specs: set) -> int:
     """Rewrite the outputs of ``specs`` only; refuse if any other specification changed."""
     new_out = collect_outputs()
-    changed = sorted(k for k in ref_out if ref_out[k] != new_out[k])
+    changed = sorted(k for k in ref_out if _changed(ref_out[k], new_out[k]))
     unexpected = [k for k in changed if k.split("/", 1)[1] not in specs]
     if unexpected:
         print("refused, outside the named specifications:", *unexpected, sep="\n  ")

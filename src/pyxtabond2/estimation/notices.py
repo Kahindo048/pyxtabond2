@@ -34,6 +34,12 @@ def fit_notices(fit: GMMFit, *, twostep: bool, robust: bool, diff_tests: bool) -
         if diff_tests:
             text += "\n  Difference-in-Sargan/Hansen statistics may be negative."
         notices.append(text)
+    # Stata: xtabond2.mata:476 (invsym); Stata marks these rows "(omitted)" in its table
+    if twostep and fit.V2_omitted:
+        notices.append(
+            f"{fit.V2_omitted} coefficient(s) not identified by the two-step weighting matrix: "
+            "reported as 0, as Stata's (omitted)."
+        )
     # Stata: xtabond2.ado:94-96
     if twostep and not robust:
         notices.append("Uncorrected two-step standard errors are unreliable.")

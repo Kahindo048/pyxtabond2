@@ -215,7 +215,10 @@ def diff_in_hansen(  # noqa: PLR0913
     results: list[dict[str, Any]] = []
     for (name, df_rest, _), stat_rest in zip(tests, stats, strict=True):
         diff_stat = stat_full - stat_rest
-        diff_df = df_full - df_rest
+        # Stata: xtabond2.mata:603-604 (the parameters the second step leaves unidentified
+        # come off the difference's degrees of freedom, which can then be negative)
+        diff_df = df_full - df_rest - fit.V2_omitted
+        df_rest = df_full - diff_df
         results.append(
             {
                 "name": name,

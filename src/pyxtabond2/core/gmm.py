@@ -15,7 +15,7 @@ from collections.abc import Sequence
 import numpy as np
 
 from ..kernels.moments import block_h_product, row_nonzeros, sparse_h_gram, weighted_group_sums
-from .linalg import _inv_or_pinv
+from .linalg import _inv_or_pinv, invsym_dropped
 from .partition import Partition
 
 
@@ -173,10 +173,19 @@ def z_cross(Z: np.ndarray, *blocks: np.ndarray) -> np.ndarray:
 
 
 def gmm_solve_cross(XZ: np.ndarray, Zy: np.ndarray, W: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """GMM estimate from the cross products X'Z and Z'y: ``(V, beta)``."""
-    # Stata: xtabond2.mata:412-414,465-468
+    """GMM estimate from the cross products X'Z and Z'y: ``(V, beta)``.
+
+    V is Mata's ``invsym(X'Z W Z'X)`` when that drops a pivot: the coefficient of each dropped
+    column is 0 with a zero row and column of V, what Stata reports as "(omitted)" (a
+    two-step weight from fewer clusters than regressors, for instance). Otherwise the matrix
+    is regular and ``pinv`` keeps the results of 0.0.4 to the last bit.
+    """
+    # Stata: xtabond2.mata:412-414,476-477
     XZ_W_ZX = XZ @ W @ XZ.T
-    V = np.linalg.pinv((XZ_W_ZX + XZ_W_ZX.T) / 2.0)
+    XZ_W_ZX = (XZ_W_ZX + XZ_W_ZX.T) / 2.0
+    V, dropped = invsym_dropped(XZ_W_ZX)
+    if not dropped:
+        V = np.linalg.pinv(XZ_W_ZX)
     beta = V @ XZ @ W @ Zy
     return V, beta
 

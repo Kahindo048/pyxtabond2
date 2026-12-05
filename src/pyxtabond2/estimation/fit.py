@@ -300,6 +300,12 @@ def fit(spec: Xtabond2Spec, system: GMMSystem, *, full_diagnostics: bool = True)
     return _one_step_fit(spec, base)
 
 
+def _omitted(V: np.ndarray) -> int:
+    """Mata's ``diag0cnt(V)``: parameters ``invsym`` left unidentified (zero on the diagonal)."""
+    # Stata: xtabond2.mata:603
+    return int(np.count_nonzero(np.diag(V) == 0.0))
+
+
 def _two_step_fit(spec: Xtabond2Spec, base: GMMFit) -> GMMFit:
     """Two-step: Windmeijer variance when robust, the plain two-step one otherwise."""
     step = two_step(
@@ -321,6 +327,7 @@ def _two_step_fit(spec: Xtabond2Spec, base: GMMFit) -> GMMFit:
         beta2=step.beta2,
         e2=step.e2,
         S_dropped=step.S2_dropped,
+        V2_omitted=_omitted(step.V2),
         S=step.S2,
         Ze1=step.Ze1,
         Ze2=step.Ze2,
@@ -354,13 +361,14 @@ def _one_step_robust_fit(spec: Xtabond2Spec, base: GMMFit, full_diagnostics: boo
         qc = ((N_obs - 1.0) / (N_obs - base.k_vars)) * _v_group_scale(spec, base.N_clusters)
         V1_rob = V1_rob * qc
     hansen = None
-    dropped = 0
+    dropped = omitted = 0
     Ze1 = None
     if full_diagnostics:
         # Roodman's trick (xtabond2.ado): a second step run only for the Hansen test.
         W2_hansen, dropped = moment_weight_dropped(S1_robust)
         assert base.XZ is not None and base.Zy is not None
-        _, beta2_hansen = gmm_solve_cross(base.XZ, base.Zy, W2_hansen)
+        V2_hansen, beta2_hansen = gmm_solve_cross(base.XZ, base.Zy, W2_hansen)
+        omitted = _omitted(V2_hansen)
         e2_hansen = base.y - base.X @ beta2_hansen
         Ze = z_cross(base.Z, base.e1, e2_hansen)  # Z'e1 for the Sargan test
         Ze1 = Ze[:, :1]
@@ -371,6 +379,7 @@ def _one_step_robust_fit(spec: Xtabond2Spec, base: GMMFit, full_diagnostics: boo
         V2_robust=V1_rob,
         hansen_1step_robust=hansen,
         S_dropped=dropped,
+        V2_omitted=omitted,
         S=S1_robust,
         Ze1=Ze1,
         beta=base.beta1,

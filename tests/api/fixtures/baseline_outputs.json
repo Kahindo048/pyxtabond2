@@ -2298,41 +2298,41 @@
  },
  "balanced/sys_cluster_region": {
   "beta": [
-   "0x1.6112189581863p-1",
-   "0x1.2cc6141ec9ee4p+0",
-   "0x1.fa4cd0a9b0804p-2",
-   "0x1.75288fcdb4ef1p-1",
-   "-0x1.338240b2186ecp-1",
-   "0x1.b19c82b3f6f80p-10",
-   "-0x1.c57f7fd9cf3acp+0"
+   "0x1.6112189581881p-1",
+   "0x1.2cc6141eca2fap+0",
+   "0x1.fa4cd0a9afbd4p-2",
+   "0x1.75288fcdb4855p-1",
+   "-0x1.338240b218ba6p-1",
+   "0x1.b19c82b3f0500p-10",
+   "-0x1.c57f7fd9cd620p+0"
   ],
   "ci_lower": [
-   "0x1.42d3d63b5db8ap-1",
-   "0x1.8ded9d22d51c4p-2",
-   "-0x1.3401b1786e33ap-2",
-   "-0x1.c35f27bd71052p-2",
-   "-0x1.aaa7fa39f1dc0p+0",
-   "-0x1.ae7075d983444p-5",
-   "-0x1.8461a6f92d3d4p+2"
+   "0x1.42d3d63b5e0b3p-1",
+   "0x1.8ded9d22d3e14p-2",
+   "-0x1.3401b17874c12p-2",
+   "-0x1.c35f27bd89192p-2",
+   "-0x1.aaa7fa39eb1b3p+0",
+   "-0x1.ae7075d9862bap-5",
+   "-0x1.8461a6f92bd6cp+2"
   ],
   "ci_upper": [
-   "0x1.7f505aefa553cp-1",
-   "0x1.f610c0f4de957p+0",
-   "0x1.4a26d4b2f3cd0p+0",
-   "0x1.e60059bd11306p+0",
-   "0x1.dc96e61f65b50p-2",
-   "0x1.c98a3e04c2b3cp-5",
-   "0x1.4343ce188b3fcp+1"
+   "0x1.7f505aefa504fp-1",
+   "0x1.f610c0f4df66fp+0",
+   "0x1.4a26d4b2f50eep+0",
+   "0x1.e60059bd16cbap+0",
+   "0x1.dc96e61f49834p-2",
+   "0x1.c98a3e04c530ap-5",
+   "0x1.4343ce188a4b8p+1"
   ],
   "diag": {
    "ar": {
     "1": [
-     "-0x1.437ef0558bf9fp+1",
-     "0x1.78a248963822ap-7"
+     "-0x1.437ef05588808p+1",
+     "0x1.78a24896553f3p-7"
     ],
     "2": [
-     "0x1.4a9fc8feb91c4p+0",
-     "0x1.927e648d1206cp-3"
+     "0x1.4a9fc8febcc5ap+0",
+     "0x1.927e648d07e04p-3"
     ]
    },
    "df": 13,
@@ -2341,31 +2341,31 @@
      "df_rest": 11,
      "diff_df": 2,
      "diff_p": "0x1.0000000000000p+0",
-     "diff_stat": "-0x1.b962e91d11c70p-3",
+     "diff_stat": "-0x1.b962e91d11ab0p-3",
      "name": "GMM instruments for levels",
-     "p_rest": "0x1.f46f4a6e5b386p-1",
-     "stat_rest": "0x1.dc1e5e50d1cf6p+1"
+     "p_rest": "0x1.f46f4a6e5b1fcp-1",
+     "stat_rest": "0x1.dc1e5e50d2cd7p+1"
     },
     {
      "df_rest": 12,
      "diff_df": 1,
-     "diff_p": "0x1.542efdc3d8820p-1",
-     "diff_stat": "0x1.816dba9ed16c0p-3",
+     "diff_p": "0x1.542efdc3d6c40p-1",
+     "diff_stat": "0x1.816dba9ed9c00p-3",
      "name": "iv(Ide)",
-     "p_rest": "0x1.fc59c43290cbfp-1",
-     "stat_rest": "0x1.a8715415139c3p+1"
+     "p_rest": "0x1.fc59c43290c71p-1",
+     "stat_rest": "0x1.a87154151416cp+1"
     }
    ],
    "hansen": [
-    "0x1.c0882fbf00b2fp+1",
-    "0x1.fda6e54cee086p-1"
+    "0x1.c0882fbf01b2cp+1",
+    "0x1.fda6e54cee01ap-1"
    ],
    "sargan": [
-    "0x1.300125d101efep+3",
-    "0x1.77ea414209d68p-1"
+    "0x1.300125d102d93p+3",
+    "0x1.77ea414208af0p-1"
    ],
    "wald": [
-    "0x1.16a93d4d12a49p+10",
+    "0x1.ba47aa014610bp+11",
     6,
     "0x0.0p+0",
     "chi2"
@@ -2403,16 +2403,16 @@
    "y_lvl",
    "z_rank"
   ],
-  "fit_and_summary_text": "                        PyXtabond2 Estimation Results\n==============================================================================\nDep. Variable:                 Growth   Wald chi2(6):                  1114.64\nModel:               GMM (System gmm)   Prob (Stat):                0.0000e+00\nMethod:                      Two-Step   Group Variable:                Country\nDate:                <DATE>   Time variable:                    Year\nTime:                        <TIME>   GMM Variables:         Growth, Capital\nNo. Observations:                1800   IV Variables:                      Ide\nNo. Groups:                       200   Lag Limits:                   (2, Max)\nObs per group:                   9.00   Collapse:                          Yes\nNo. Instruments:                   20   Transform (FOD):               No (FD)\nCovariance Type:           Windmeijer   Sample Correction:                  No\n==============================================================================\n                 coef    std err          z      P>|z|      [0.025      0.975]\n------------------------------------------------------------------------------\nL1_Growth      0.6896      0.030     22.881      0.000       0.631       0.749\nCapital        1.1749      0.401      2.929      0.003       0.389       1.961\nLabor          0.4944      0.406      1.219      0.223      -0.301       1.290\nWage           0.7288      0.597      1.221      0.222      -0.441       1.898\nInvestment    -0.6006      0.544     -1.104      0.269      -1.667       0.465\nIde            0.0017      0.028      0.060      0.952      -0.053       0.056\n_cons         -1.7715      2.192     -0.808      0.419      -6.068       2.526\n==============================================================================\n\n                               Diagnostic Tests                               \n==============================================================================\nDiagnostic Test                                  Statistic             P-value\n------------------------------------------------------------------------------\nArellano-Bond AR(1)                              z = -2.53      Pr > z = 0.011\nArellano-Bond AR(2)                               z = 1.29      Pr > z = 0.197\nSargan test of overid.                     chi2(13) = 9.50   Pr > chi2 = 0.734\nHansen test of overid.                     chi2(13) = 3.50   Pr > chi2 = 0.995\n==============================================================================\n\n                          Difference-in-Hansen Tests                          \n==============================================================================\nTest                                              Statistic            P-value\n------------------------------------------------------------------------------\nGMM instruments for levels (Excl. group)    chi2(11) = 3.72              0.977\n  Difference                                chi2(2) = -0.22              1.000\niv(Ide) (Excl. group)                       chi2(12) = 3.32              0.993\n  Difference                                 chi2(1) = 0.19              0.664\n==============================================================================\n",
+  "fit_and_summary_text": "                        PyXtabond2 Estimation Results\n==============================================================================\nDep. Variable:                 Growth   Wald chi2(6):                  3538.24\nModel:               GMM (System gmm)   Prob (Stat):                0.0000e+00\nMethod:                      Two-Step   Group Variable:                Country\nDate:                <DATE>   Time variable:                    Year\nTime:                        <TIME>   GMM Variables:         Growth, Capital\nNo. Observations:                1800   IV Variables:                      Ide\nNo. Groups:                       200   Lag Limits:                   (2, Max)\nObs per group:                   9.00   Collapse:                          Yes\nNo. Instruments:                   20   Transform (FOD):               No (FD)\nCovariance Type:           Windmeijer   Sample Correction:                  No\n==============================================================================\n                 coef    std err          z      P>|z|      [0.025      0.975]\n------------------------------------------------------------------------------\nL1_Growth      0.6896      0.030     22.881      0.000       0.631       0.749\nCapital        1.1749      0.401      2.929      0.003       0.389       1.961\nLabor          0.4944      0.406      1.219      0.223      -0.301       1.290\nWage           0.7288      0.597      1.221      0.222      -0.441       1.898\nInvestment    -0.6006      0.544     -1.104      0.269      -1.667       0.465\nIde            0.0017      0.028      0.060      0.952      -0.053       0.056\n_cons         -1.7715      2.192     -0.808      0.419      -6.068       2.526\n==============================================================================\n\n                               Diagnostic Tests                               \n==============================================================================\nDiagnostic Test                                  Statistic             P-value\n------------------------------------------------------------------------------\nArellano-Bond AR(1)                              z = -2.53      Pr > z = 0.011\nArellano-Bond AR(2)                               z = 1.29      Pr > z = 0.197\nSargan test of overid.                     chi2(13) = 9.50   Pr > chi2 = 0.734\nHansen test of overid.                     chi2(13) = 3.50   Pr > chi2 = 0.995\n==============================================================================\n\n                          Difference-in-Hansen Tests                          \n==============================================================================\nTest                                              Statistic            P-value\n------------------------------------------------------------------------------\nGMM instruments for levels (Excl. group)    chi2(11) = 3.72              0.977\n  Difference                                chi2(2) = -0.22              1.000\niv(Ide) (Excl. group)                       chi2(12) = 3.32              0.993\n  Difference                                 chi2(1) = 0.19              0.664\n==============================================================================\n",
   "model_repr": "<PyXtabond2 (unfitted): system GMM, two-step, robust, dep_var='Growth', gmm_vars=['Growth', 'Capital'], iv_vars=['Ide'], collapse=True. Call .fit() to estimate.>",
   "p_values": [
    "0x0.0p+0",
-   "0x1.be4513b8a8c00p-9",
-   "0x1.c8ae4c1911a30p-3",
-   "0x1.c696a7014e820p-3",
-   "0x1.13f3402f75654p-2",
-   "0x1.e794075298314p-1",
-   "0x1.ad23b1fb1f710p-2"
+   "0x1.be4513b8b1000p-9",
+   "0x1.c8ae4c1919cd0p-3",
+   "0x1.c696a70161ef0p-3",
+   "0x1.13f3402f68860p-2",
+   "0x1.e794075298b70p-1",
+   "0x1.ad23b1fb1fc18p-2"
   ],
   "result_attrs": [
    "beta",
@@ -2439,26 +2439,26 @@
   ],
   "result_repr": "<PyXtabond2Results: system GMM, two-step, dep_var='Growth', N groups=200, instruments=20. Call .summary() for coefficients and diagnostic tests.>",
   "se": [
-   "0x1.edc68dec7b9f1p-6",
-   "0x1.9ace935af523fp-2",
-   "0x1.9f7860841c049p-2",
-   "0x1.3189d5bbe8afap-1",
-   "0x1.1679eefbb6b50p-1",
-   "0x1.c50f1a187f33cp-6",
-   "0x1.189fde5138248p+1"
+   "0x1.edc68dec767a8p-6",
+   "0x1.9ace935af64a1p-2",
+   "0x1.9f7860841ef90p-2",
+   "0x1.3189d5bbee9e2p-1",
+   "0x1.1679eefbafaa4p-1",
+   "0x1.c50f1a1881f3fp-6",
+   "0x1.189fde51372f4p+1"
   ],
   "spec_summary": "============================================================\nPyXtabond2 specification (unfitted)\n============================================================\nModel type      : system\nDependent var   : Growth\nStep            : two-step\nRobust          : True\nSmall-sample    : False\nTransform       : first differences\nx_vars          : L1_Growth, Capital, Labor, Wage, Investment, Ide\nGMM-style vars  : Growth, Capital (lags (2, None))\nIV-style vars   : Ide\nCollapse        : True\nCluster         : region\n============================================================\nCall .fit() to estimate; the returned PyXtabond2Results object\nhas its own .summary() with coefficients and diagnostic tests.\n",
   "t_stats": [
-   "0x1.6e1a16dc91eccp+4",
-   "0x1.76dcd3867a204p+1",
-   "0x1.37f7704e81745p+0",
-   "0x1.38a80e209612ep+0",
-   "-0x1.1ab071a26ebe5p+0",
-   "0x1.ea05b72acb55bp-5",
-   "-0x1.9db43fa8e0582p-1"
+   "0x1.6e1a16dc95beep+4",
+   "0x1.76dcd38679656p+1",
+   "0x1.37f7704e7ec43p+0",
+   "0x1.38a80e208fa87p+0",
+   "-0x1.1ab071a27629ep+0",
+   "0x1.ea05b72ac0d66p-5",
+   "-0x1.9db43fa8e0127p-1"
   ],
   "to_latex": "\\begin{table}[htbp]\n\\centering\n\\caption{GMM Estimation Results (system GMM)}\n\\begin{tabular}{lrrrrrr}\n\\toprule\n & Coefficient & Std. Error & z & P>|z| & CI Lower & CI Upper \\\\\n\\midrule\nL1\\_Growth & 0.6896 & 0.0301 & 22.8814 & 0.0000 & 0.6305 & 0.7487 \\\\\nCapital & 1.1749 & 0.4012 & 2.9286 & 0.0034 & 0.3886 & 1.9612 \\\\\nLabor & 0.4944 & 0.4057 & 1.2186 & 0.2230 & -0.3008 & 1.2897 \\\\\nWage & 0.7288 & 0.5968 & 1.2213 & 0.2220 & -0.4408 & 1.8984 \\\\\nInvestment & -0.6006 & 0.5439 & -1.1043 & 0.2695 & -1.6666 & 0.4654 \\\\\nIde & 0.0017 & 0.0277 & 0.0598 & 0.9523 & -0.0525 & 0.0559 \\\\\n\\_cons & -1.7715 & 2.1924 & -0.8080 & 0.4191 & -6.0685 & 2.5255 \\\\\n\\bottomrule\n\\end{tabular}\n\n\\vspace{0.5cm}\n\\begin{tabular}{lll}\n\\toprule\nTest & Statistic & P-value \\\\\n\\midrule\nArellano-Bond AR(1) & -2.53 & 0.011 \\\\\nArellano-Bond AR(2) & 1.29 & 0.197 \\\\\nSargan test & 9.50 & 0.734 \\\\\nHansen test & 3.50 & 0.995 \\\\\nDiff-in-Sargan: GMM instruments for levels & -0.22 & 1.000 \\\\\nDiff-in-Sargan: iv(Ide) & 0.19 & 0.664 \\\\\n\\bottomrule\n\\end{tabular}\n\\end{table}",
-  "to_latex_full": "% Exact raw output from PyXtabond2 estimation\n\\begin{verbatim}\n                        PyXtabond2 Estimation Results\n==============================================================================\nDep. Variable:                 Growth   Wald chi2(6):                  1114.64\nModel:               GMM (System gmm)   Prob (Stat):                0.0000e+00\nMethod:                      Two-Step   Group Variable:                Country\nDate:                <DATE>   Time variable:                    Year\nTime:                        <TIME>   GMM Variables:         Growth, Capital\nNo. Observations:                1800   IV Variables:                      Ide\nNo. Groups:                       200   Lag Limits:                   (2, Max)\nObs per group:                   9.00   Collapse:                          Yes\nNo. Instruments:                   20   Transform (FOD):               No (FD)\nCovariance Type:           Windmeijer   Sample Correction:                  No\n==============================================================================\n                 coef    std err          z      P>|z|      [0.025      0.975]\n------------------------------------------------------------------------------\nL1_Growth      0.6896      0.030     22.881      0.000       0.631       0.749\nCapital        1.1749      0.401      2.929      0.003       0.389       1.961\nLabor          0.4944      0.406      1.219      0.223      -0.301       1.290\nWage           0.7288      0.597      1.221      0.222      -0.441       1.898\nInvestment    -0.6006      0.544     -1.104      0.269      -1.667       0.465\nIde            0.0017      0.028      0.060      0.952      -0.053       0.056\n_cons         -1.7715      2.192     -0.808      0.419      -6.068       2.526\n==============================================================================\n\n                               Diagnostic Tests                               \n==============================================================================\nDiagnostic Test                                  Statistic             P-value\n------------------------------------------------------------------------------\nArellano-Bond AR(1)                              z = -2.53      Pr > z = 0.011\nArellano-Bond AR(2)                               z = 1.29      Pr > z = 0.197\nSargan test of overid.                     chi2(13) = 9.50   Pr > chi2 = 0.734\nHansen test of overid.                     chi2(13) = 3.50   Pr > chi2 = 0.995\n==============================================================================\n\n                          Difference-in-Hansen Tests                          \n==============================================================================\nTest                                              Statistic            P-value\n------------------------------------------------------------------------------\nGMM instruments for levels (Excl. group)    chi2(11) = 3.72              0.977\n  Difference                                chi2(2) = -0.22              1.000\niv(Ide) (Excl. group)                       chi2(12) = 3.32              0.993\n  Difference                                 chi2(1) = 0.19              0.664\n==============================================================================\n\\end{verbatim}\n",
+  "to_latex_full": "% Exact raw output from PyXtabond2 estimation\n\\begin{verbatim}\n                        PyXtabond2 Estimation Results\n==============================================================================\nDep. Variable:                 Growth   Wald chi2(6):                  3538.24\nModel:               GMM (System gmm)   Prob (Stat):                0.0000e+00\nMethod:                      Two-Step   Group Variable:                Country\nDate:                <DATE>   Time variable:                    Year\nTime:                        <TIME>   GMM Variables:         Growth, Capital\nNo. Observations:                1800   IV Variables:                      Ide\nNo. Groups:                       200   Lag Limits:                   (2, Max)\nObs per group:                   9.00   Collapse:                          Yes\nNo. Instruments:                   20   Transform (FOD):               No (FD)\nCovariance Type:           Windmeijer   Sample Correction:                  No\n==============================================================================\n                 coef    std err          z      P>|z|      [0.025      0.975]\n------------------------------------------------------------------------------\nL1_Growth      0.6896      0.030     22.881      0.000       0.631       0.749\nCapital        1.1749      0.401      2.929      0.003       0.389       1.961\nLabor          0.4944      0.406      1.219      0.223      -0.301       1.290\nWage           0.7288      0.597      1.221      0.222      -0.441       1.898\nInvestment    -0.6006      0.544     -1.104      0.269      -1.667       0.465\nIde            0.0017      0.028      0.060      0.952      -0.053       0.056\n_cons         -1.7715      2.192     -0.808      0.419      -6.068       2.526\n==============================================================================\n\n                               Diagnostic Tests                               \n==============================================================================\nDiagnostic Test                                  Statistic             P-value\n------------------------------------------------------------------------------\nArellano-Bond AR(1)                              z = -2.53      Pr > z = 0.011\nArellano-Bond AR(2)                               z = 1.29      Pr > z = 0.197\nSargan test of overid.                     chi2(13) = 9.50   Pr > chi2 = 0.734\nHansen test of overid.                     chi2(13) = 3.50   Pr > chi2 = 0.995\n==============================================================================\n\n                          Difference-in-Hansen Tests                          \n==============================================================================\nTest                                              Statistic            P-value\n------------------------------------------------------------------------------\nGMM instruments for levels (Excl. group)    chi2(11) = 3.72              0.977\n  Difference                                chi2(2) = -0.22              1.000\niv(Ide) (Excl. group)                       chi2(12) = 3.32              0.993\n  Difference                                 chi2(1) = 0.19              0.664\n==============================================================================\n\\end{verbatim}\n",
   "x_names": [
    "L1_Growth",
    "Capital",

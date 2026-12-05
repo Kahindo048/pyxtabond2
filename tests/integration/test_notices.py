@@ -46,6 +46,16 @@ def test_singular_moments_with_coarse_clusters() -> None:
     assert text.endswith("Difference-in-Sargan/Hansen statistics may be negative.")
 
 
+def test_omitted_coefficients() -> None:
+    # two clusters: the two-step weight has rank 2, Stata reports 4 slopes as "(omitted)"
+    texts = _notices("cl2_d2rc")
+    assert texts[0].startswith("Two-step estimated covariance matrix of moments is singular.")
+    assert texts[1] == (
+        "4 coefficient(s) not identified by the two-step weighting matrix: "
+        "reported as 0, as Stata's (omitted)."
+    )
+
+
 def test_warning_points_at_the_caller() -> None:
     from pyxtabond2 import PyXtabond2
 
