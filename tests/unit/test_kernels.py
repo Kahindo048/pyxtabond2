@@ -196,6 +196,46 @@ def test_block_h_product(shuffled: bool, n_groups: int, sizes_max: int, m: int) 
     np.testing.assert_allclose(got, want, rtol=1e-12, atol=1e-12)
 
 
+def _sparse(n: int, m: int) -> np.ndarray:
+    Z = RNG.normal(size=(n, m))
+    Z[RNG.random(size=(n, m)) < 0.8] = 0.0
+    return Z
+
+
+def test_row_nonzeros() -> None:
+    Z = _sparse(50, 7)
+    Z[3] = 0.0
+    for got, want in zip(km.row_nonzeros(Z), ref_m.row_nonzeros_python(Z), strict=True):
+        np.testing.assert_array_equal(got, want)
+
+
+@pytest.mark.parametrize("use_h", [False, True])
+@pytest.mark.parametrize("shuffled", [False, True])
+@pytest.mark.parametrize(("n_groups", "sizes_max", "m", "chunks"), [(1, 6, 3, 1), (40, 12, 9, 7)])
+def test_sparse_h_gram(  # noqa: PLR0913
+    use_h: bool, shuffled: bool, n_groups: int, sizes_max: int, m: int, chunks: int
+) -> None:
+    part, n = _partition(n_groups, sizes_max, shuffled)
+    q = 2 * sizes_max
+    H = RNG.normal(size=(q, q))
+    H[RNG.random(size=(q, q)) < 0.4] = 0.0
+    Z, t_index = _sparse(n, m), RNG.integers(0, q, size=n)
+    chunks = min(chunks, n_groups)
+    got = km.sparse_h_gram(
+        *km.row_nonzeros(Z), m, part.offsets, part.kernel_order, t_index, H, use_h, chunks
+    )
+    want = ref_m.sparse_h_gram_python(Z, part.offsets, part.kernel_order, t_index, H, use_h)
+    np.testing.assert_allclose(got, want, rtol=1e-12, atol=1e-12)
+
+
+def test_take_block() -> None:
+    Z = RNG.normal(size=(30, 8))
+    rows, cols = np.array([0, 2, 3, 29]), np.array([1, 4, 7])
+    np.testing.assert_array_equal(
+        km.take_block(Z, rows, cols), ref_m.take_block_python(Z, rows, cols)
+    )
+
+
 @pytest.mark.parametrize("shuffled", [False, True])
 def test_group_of_rows(shuffled: bool) -> None:
     part, n = _partition(20, 5, shuffled)

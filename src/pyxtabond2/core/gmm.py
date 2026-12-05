@@ -4,6 +4,8 @@ Pure functions on arrays and :class:`~pyxtabond2.core.partition.Partition` objec
 any notion of panel options. The sums over groups are taken in one pass by the kernels of
 :mod:`pyxtabond2.kernels.moments`, then turned into k x k matrices by a single product
 (F.2.1): the same sums as 0.0.4's loop over groups, added in another order (last bits only).
+Z'Z and Z'HZ skip the zero entries of Z when it is sparse enough (F.2.6), as Z is when its
+GMM-style instruments are not collapsed.
 """
 
 from __future__ import annotations
@@ -12,7 +14,7 @@ from collections.abc import Sequence
 
 import numpy as np
 
-from ..kernels.moments import block_h_product, weighted_group_sums
+from ..kernels.moments import block_h_product, row_nonzeros, sparse_h_gram, weighted_group_sums
 from .linalg import _inv_or_pinv
 from .partition import Partition
 
@@ -55,6 +57,44 @@ def accumulate_S(Z: np.ndarray, e: np.ndarray, groups: Partition) -> np.ndarray:
     return _symmetric(M.T @ M)
 
 
+# Below this share of non-zero entries, Z'Z and Z'HZ go through the non-zero entries of Z
+# rather than a dense product (measured crossing well above it; the dense product wins on
+# collapsed instruments, a third of Z or more).
+_SPARSE_DENSITY = 0.1
+# Groups are summed in at most this many blocks, each into its own matrix...
+_GRAM_CHUNKS = 16
+# ...that hold together at most this many bytes.
+_GRAM_BYTES = 1 << 28
+
+
+def _sparse_rows(Z: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray] | None:
+    """Z by rows (:func:`row_nonzeros`) when its density, on a sample of rows, is low."""
+    n, m = Z.shape
+    if n == 0 or m == 0:
+        return None
+    sample = Z[:: max(1, n // 2000)]
+    if np.count_nonzero(sample) >= _SPARSE_DENSITY * sample.size:
+        return None
+    return row_nonzeros(np.ascontiguousarray(Z, dtype=np.float64))
+
+
+def _n_chunks(n_groups: int, m: int) -> int:
+    return max(1, min(_GRAM_CHUNKS, n_groups, _GRAM_BYTES // (8 * m * m)))
+
+
+def gram(Z: np.ndarray) -> np.ndarray:
+    """Z'Z, symmetric."""
+    rows = _sparse_rows(Z)
+    if rows is None:
+        return _symmetric(Z.T @ Z)
+    n, m = Z.shape
+    chunks = _n_chunks(n, m)
+    offsets = (np.arange(chunks + 1, dtype=np.int64) * n) // chunks
+    empty = np.zeros(0, dtype=np.int64)
+    G = sparse_h_gram(*rows, m, offsets, empty, empty, np.zeros((0, 0)), False, chunks)
+    return _symmetric(G)
+
+
 def one_step_moments(
     Z: np.ndarray,
     units: Partition,
@@ -64,7 +104,20 @@ def one_step_moments(
     """Sum over units of Z_i' H_i Z_i, the matrix that :func:`one_step_weight` inverts."""
     # Stata: xtabond2.mata:382-412
     if H_full is None or t_index is None:
-        return _symmetric(Z.T @ Z)
+        return gram(Z)
+    rows = _sparse_rows(Z)
+    if rows is not None:
+        G = sparse_h_gram(
+            *rows,
+            Z.shape[1],
+            units.offsets,
+            units.kernel_order,
+            np.ascontiguousarray(t_index, dtype=np.int64),
+            np.ascontiguousarray(H_full, dtype=np.float64),
+            True,
+            _n_chunks(units.n_groups, Z.shape[1]),
+        )
+        return _symmetric(G)
     HZ = block_h_product(
         np.ascontiguousarray(Z, dtype=np.float64),
         units.offsets,

@@ -14,11 +14,12 @@ import numpy as np
 
 from .._containers import GMMFit
 from .._errors import IdentificationError
-from ..core.gmm import accumulate_S, gmm_solve, one_step_moments, windmeijer
+from ..core.gmm import accumulate_S, gmm_solve, gram, one_step_moments, windmeijer
 from ..core.hmatrix import _build_H
 from ..core.linalg import _inv_or_pinv, moment_weight_dropped
 from ..core.partition import Partition
 from ..instruments.stack import GMMSystem
+from ..kernels.moments import take_block
 from . import tests as spec_tests
 from .spec import Xtabond2Spec
 from .variance import effective_obs, onestep_robust_variance
@@ -63,10 +64,10 @@ def _drop_zero_columns(Z: np.ndarray) -> tuple[np.ndarray, np.ndarray | None]:
 def _usable_block(Z: np.ndarray, valid: np.ndarray) -> tuple[np.ndarray, np.ndarray | None]:
     """``_drop_zero_columns(Z[valid])`` in one copy: the rows and the kept columns at once."""
     kept = np.any((Z != 0)[valid], axis=0)
-    rows = np.flatnonzero(valid)
-    if kept.all():
-        return Z[rows], None
-    return Z[np.ix_(rows, np.flatnonzero(kept))], kept
+    rows = np.flatnonzero(valid).astype(np.int64)
+    cols = np.arange(Z.shape[1], dtype=np.int64) if kept.all() else np.flatnonzero(kept)
+    block = take_block(np.ascontiguousarray(Z, dtype=np.float64), rows, cols.astype(np.int64))
+    return block, (None if kept.all() else kept)
 
 
 def check_identification(Z: np.ndarray, k_vars: int) -> int:
@@ -76,7 +77,7 @@ def check_identification(Z: np.ndarray, k_vars: int) -> int:
     than instruments; ``hermitian=True`` uses eigh. The two differ only for smallest singular
     values around 1e-7 to 1e-11, where the Gram version flags rank deficiency first.
     """
-    z_rank = int(np.linalg.matrix_rank(Z.T @ Z, hermitian=True))
+    z_rank = int(np.linalg.matrix_rank(gram(Z), hermitian=True))
     if z_rank < k_vars:
         raise IdentificationError(
             f"Under-identified model: {z_rank} valid instruments for {k_vars} regressors."

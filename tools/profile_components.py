@@ -127,8 +127,9 @@ def profile(key: str) -> dict[str, Any]:
     from pyxtabond2 import PyXtabond2
 
     warnings.simplefilter("ignore")
-    warm = BenchCase(200, 10, True, True).case()
-    PyXtabond2(data.load(warm.data), **warm.python_kwargs()).fit()
+    for collapse in (True, False):  # dense and sparse instrument paths (F.2.6)
+        warm = BenchCase(200, 10, collapse, True).case()
+        PyXtabond2(data.load(warm.data), **warm.python_kwargs()).fit()
     b = BY_KEY[key]
     df, kwargs = data.load(b.data), b.case().python_kwargs()
     clock = _Clock()

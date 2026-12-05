@@ -93,3 +93,143 @@ def block_h_product(
                     for j in range(m):
                         out[r, j] += h * Z[s, j]
     return out
+
+
+@pjit
+def row_nonzeros(Z: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Non-zero entries of Z row by row, in compressed sparse row form.
+
+    Stata: xtabond2.mata:382-412 (Z, whose GMM-style columns are mostly zero).
+
+    Parameters
+    ----------
+    Z : ndarray of float64, shape (n, m)
+
+    Returns
+    -------
+    indptr : ndarray of int64, shape (n + 1,)
+        Row r's entries are at positions ``indptr[r]:indptr[r + 1]``.
+    indices : ndarray of int64
+        Column of each entry, increasing within a row.
+    values : ndarray of float64
+        Value of each entry.
+    """
+    n, m = Z.shape
+    counts = np.zeros(n + 1, dtype=np.int64)
+    for r in prange(n):
+        c = 0
+        for j in range(m):
+            if Z[r, j] != 0.0:
+                c += 1
+        counts[r + 1] = c
+    indptr = np.cumsum(counts)
+    indices = np.empty(indptr[n], dtype=np.int64)
+    values = np.empty(indptr[n], dtype=np.float64)
+    for r in prange(n):
+        p = indptr[r]
+        for j in range(m):
+            v = Z[r, j]
+            if v != 0.0:
+                indices[p] = j
+                values[p] = v
+                p += 1
+    return indptr, indices, values
+
+
+@pjit
+def sparse_h_gram(
+    indptr: np.ndarray,
+    indices: np.ndarray,
+    values: np.ndarray,
+    m: int,
+    offsets: np.ndarray,
+    order: np.ndarray,
+    t_index: np.ndarray,
+    H: np.ndarray,
+    use_h: bool,
+    n_chunks: int,
+) -> np.ndarray:
+    """Sum over groups of Z_g' H_g Z_g (``use_h``) or Z'Z, from the rows of :func:`row_nonzeros`.
+
+    Each pair of rows r, s of a group with ``h = H[t_index[r], t_index[s]] != 0`` adds
+    ``h * z_r z_s'``, entry by entry over their non-zero columns. Groups are split into
+    ``n_chunks`` consecutive blocks, each summed into its own matrix; the blocks are then added
+    in order, so the result depends on ``n_chunks`` but not on the number of threads.
+
+    Stata: xtabond2.mata:382-412 (Z_i' H_i Z_i of the one-step weight).
+
+    Parameters
+    ----------
+    indptr, indices, values : ndarray
+        Z by rows, as :func:`row_nonzeros` returns it.
+    m : int
+        Number of columns of Z.
+    offsets, order : ndarray of int64
+        The groups, as in :func:`weighted_group_sums`.
+    t_index : ndarray of int64, shape (n,)
+        Row and column of H of each observation (unused without ``use_h``).
+    H : ndarray of float64, shape (q, q)
+        The h() matrix on the calendar grid (unused without ``use_h``).
+    use_h : bool
+        False: H_g is the identity, the sum is Z'Z.
+    n_chunks : int
+        Number of blocks of groups, at least 1.
+
+    Returns
+    -------
+    ndarray of float64, shape (m, m)
+    """
+    n_groups = len(offsets) - 1
+    contiguous = len(order) == 0
+    partial = np.zeros((n_chunks, m, m), dtype=np.float64)
+    for c in prange(n_chunks):
+        acc = partial[c]
+        for g in range(c * n_groups // n_chunks, (c + 1) * n_groups // n_chunks):
+            for p in range(offsets[g], offsets[g + 1]):
+                r = p if contiguous else order[p]
+                if not use_h:
+                    for a in range(indptr[r], indptr[r + 1]):
+                        ia = indices[a]
+                        va = values[a]
+                        for b in range(indptr[r], indptr[r + 1]):
+                            acc[ia, indices[b]] += va * values[b]
+                    continue
+                tr = t_index[r]
+                for q in range(offsets[g], offsets[g + 1]):
+                    s = q if contiguous else order[q]
+                    h = H[tr, t_index[s]]
+                    if h == 0.0:
+                        continue
+                    for a in range(indptr[r], indptr[r + 1]):
+                        ia = indices[a]
+                        va = h * values[a]
+                        for b in range(indptr[s], indptr[s + 1]):
+                            acc[ia, indices[b]] += va * values[b]
+    out = np.zeros((m, m), dtype=np.float64)
+    for c in range(n_chunks):
+        out += partial[c]
+    return out
+
+
+@pjit
+def take_block(Z: np.ndarray, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
+    """``Z[np.ix_(rows, cols)]``, copied row by row in parallel.
+
+    Stata: xtabond2.mata:300-310 (Z on the estimation sample, without its all-zero columns).
+
+    Parameters
+    ----------
+    Z : ndarray of float64, shape (n, m)
+    rows, cols : ndarray of int64
+        Rows and columns kept, in their output order.
+
+    Returns
+    -------
+    ndarray of float64, shape (len(rows), len(cols))
+    """
+    out = np.empty((len(rows), len(cols)), dtype=np.float64)
+    for i in prange(len(rows)):
+        r = rows[i]
+        for j in range(len(cols)):
+            out[i, j] = Z[r, cols[j]]
+    return out

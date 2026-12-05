@@ -31,3 +31,29 @@ def block_h_product_python(
         t = t_index[rows]
         out[rows] = H[np.ix_(t, t)] @ Z[rows]
     return out
+
+
+def row_nonzeros_python(Z: np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """Do the same as :func:`pyxtabond2.kernels.moments.row_nonzeros`."""
+    rows, cols = np.nonzero(Z)
+    indptr = np.concatenate([[0], np.cumsum(np.bincount(rows, minlength=Z.shape[0]))])
+    return indptr.astype(np.int64), cols.astype(np.int64), Z[rows, cols]
+
+
+def sparse_h_gram_python(
+    Z: np.ndarray,
+    offsets: np.ndarray,
+    order: np.ndarray,
+    t_index: np.ndarray,
+    H: np.ndarray,
+    use_h: bool,
+) -> np.ndarray:
+    """Do the same as :func:`pyxtabond2.kernels.moments.sparse_h_gram`, from Z itself."""
+    if not use_h:
+        return Z.T @ Z
+    return Z.T @ block_h_product_python(Z, offsets, order, t_index, H)
+
+
+def take_block_python(Z: np.ndarray, rows: np.ndarray, cols: np.ndarray) -> np.ndarray:
+    """Do the same as :func:`pyxtabond2.kernels.moments.take_block`."""
+    return Z[np.ix_(rows, cols)]

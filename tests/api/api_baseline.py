@@ -277,35 +277,48 @@ def collect_outputs() -> dict:
 # ---------------------------------------------------------------------------
 
 
+def _is_number(a) -> bool:
+    return isinstance(a, str) and a.startswith(("0x", "-0x", "nan", "inf", "-inf"))
+
+
+def _full_statistic(d: dict) -> float:
+    """|stat_rest| + |diff_stat| of a difference-in-Hansen entry, 0 for any other dict."""
+    if not {"diff_stat", "stat_rest"} <= set(d):
+        return 0.0
+    return abs(float.fromhex(d["stat_rest"])) + abs(float.fromhex(d["diff_stat"]))
+
+
 def compare_numbers(ref, new, rel=0.0, abs_=0.0):
-    """Return (n_values, n_bit_identical, list of mismatches beyond ``rel`` and ``abs_``)."""
+    """Return (n_values, n_bit_identical, list of mismatches beyond ``rel`` and ``abs_``).
+
+    A difference-in-Hansen statistic is the full statistic minus the restricted one: ``rel``
+    applies to the full one (``stat_rest + diff_stat``), as the subtraction can cancel most
+    digits (113.91 - 113.89).
+    """
     total = same = 0
     bad = []
 
-    def walk(a, b, path):
+    def walk(a, b, path, scale=0.0):
         nonlocal total, same
         if isinstance(a, dict):
             if set(a) != set(b):
                 bad.append((path, "keys", sorted(set(a) ^ set(b))))
                 return
+            full = _full_statistic(a)
             for k in a:
-                walk(a[k], b[k], f"{path}/{k}")
+                walk(a[k], b[k], f"{path}/{k}", full if k == "diff_stat" else 0.0)
         elif isinstance(a, list):
             if len(a) != len(b):
                 bad.append((path, "length", (len(a), len(b))))
                 return
             for i, (x, y) in enumerate(zip(a, b, strict=True)):
                 walk(x, y, f"{path}[{i}]")
-        elif (
-            isinstance(a, str)
-            and a.startswith(("0x", "-0x", "nan", "inf", "-inf"))
-            and isinstance(b, str)
-        ):
+        elif _is_number(a) and isinstance(b, str):
             total += 1
             fa, fb = float.fromhex(a), float.fromhex(b)
             if a == b or (np.isnan(fa) and np.isnan(fb)):
                 same += 1
-            elif not (abs(fa - fb) <= max(rel * max(abs(fa), abs(fb)), abs_)):
+            elif not (abs(fa - fb) <= max(rel * max(abs(fa), abs(fb), scale), abs_)):
                 bad.append((path, a, b))
         elif a != b:
             bad.append((path, "value", (a, b)))
