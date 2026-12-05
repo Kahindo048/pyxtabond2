@@ -14,7 +14,9 @@ import numpy as np
 import pytest
 
 from pyxtabond2.kernels import instruments as k
+from pyxtabond2.kernels import sweep as ksweep
 from pyxtabond2.kernels.reference import instruments as ref
+from pyxtabond2.kernels.reference import sweep as ref_sweep
 from pyxtabond2.kernels.reference.transforms import _fod_group_python
 from pyxtabond2.kernels.transforms import _fod_group_numba
 
@@ -92,3 +94,17 @@ def test_same_without_jit() -> None:
         check=False,
     )
     assert run.returncode == 0, run.stdout[-2000:] + run.stderr[-2000:]
+
+
+@pytest.mark.parametrize("n", [1, 2, 5, 12])
+@pytest.mark.parametrize("rank_drop", [0, 1, 2])
+def test_sweep(n: int, rank_drop: int) -> None:
+    x = RNG.normal(size=(3 * n, n))
+    if rank_drop and n > rank_drop:
+        x[:, :rank_drop] = x[:, rank_drop : 2 * rank_drop] * 2.0
+    a = x.T @ x
+    floor = np.maximum(1e-9 * np.diag(a), 9e-20)
+    inv_k, dropped_k = ksweep.sweep(a, floor)
+    inv_r, dropped_r = ref_sweep.sweep(a, floor)
+    np.testing.assert_array_equal(dropped_k, dropped_r)
+    np.testing.assert_allclose(inv_k, inv_r, rtol=1e-10, atol=1e-12)

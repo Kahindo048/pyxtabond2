@@ -34,6 +34,8 @@ ALLOWED_WORDS = {
     "_cluster_qc_factor",
     "cluster_qc_factor",
     "factorize",
+    "factorisation",  # Cholesky (core/linalg.py)
+    "cho_factor",
     "proliferation",
     "proliferate",
     "refactor",
