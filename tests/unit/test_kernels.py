@@ -271,3 +271,15 @@ def test_gmm_panel(n: int, T: int, p_gap: float, p: float, collapse: bool, lag: 
     k.gmm_panel(got, *args)
     ref.gmm_panel_py(want, *args)
     np.testing.assert_array_equal(got, want)
+
+
+def test_openmp_wait_policy() -> None:
+    """F.4.1: OpenMP threads sleep between kernels, unless the user chose otherwise."""
+    env = {**os.environ}
+    env.pop("OMP_WAIT_POLICY", None)
+    code = "import os, pyxtabond2.kernels._jit; print(os.environ['OMP_WAIT_POLICY'])"
+    out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
+    assert out.stdout.strip() == "PASSIVE"
+    env["OMP_WAIT_POLICY"] = "ACTIVE"
+    out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True)
+    assert out.stdout.strip() == "ACTIVE"

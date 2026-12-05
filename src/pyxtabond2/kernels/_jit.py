@@ -20,10 +20,19 @@ equivalence tests, also run with ``NUMBA_DISABLE_JIT=1``.
 
 from __future__ import annotations
 
+import os
 from collections.abc import Callable
 from typing import Any
 
-import numba
+# OpenMP threads that wait for work sleep instead of spinning (plan point F.4.1). Numba's
+# default threading layer is OpenMP; after each parallel kernel its threads otherwise spin for
+# a while, taking the cores from the Python thread and from BLAS: measured on 4 cores and 8
+# threads, a fit of N = 200 took 27-40 ms instead of 15-17 ms, N = 5 000 (T = 10, collapse)
+# 0.32 s instead of 0.18 s, with no loss on the largest fits. ``setdefault``: a value set by the
+# user wins; it applies from the first parallel kernel, when Numba starts its OpenMP runtime.
+os.environ.setdefault("OMP_WAIT_POLICY", "PASSIVE")
+
+import numba  # noqa: E402
 
 #: Decorator for a serial kernel.
 njit: Callable[..., Any] = numba.njit(cache=True, nogil=True, fastmath=False, error_model="numpy")
