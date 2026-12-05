@@ -3,8 +3,9 @@
 Rows ``0..T_span-1`` of a unit's block are the transformed equation, rows
 ``T_span..2*T_span-1`` the levels equation (system GMM), both on the unit's calendar grid. The
 blocks are stacked unit after unit; :mod:`~pyxtabond2.instruments.stack` then keeps the rows
-that are observed. The values are copied by the Numba kernels of
-:mod:`pyxtabond2.kernels.instruments`.
+that are observed. The values are copied from every unit's calendar grid at once
+(:meth:`Panel.grids`), by the Numba kernel :func:`~pyxtabond2.kernels.instruments.gmm_panel`
+for the GMM-style blocks (F.3.4).
 """
 
 from __future__ import annotations
@@ -15,14 +16,7 @@ from dataclasses import dataclass
 import numpy as np
 
 from ..data.panel import Panel
-from ..kernels.instruments import (
-    _fill_block_a_collapse,
-    _fill_block_a_standard,
-    _fill_block_b_collapse,
-    _fill_block_b_standard,
-    _fill_iv_diff,
-    _fill_iv_level,
-)
+from ..kernels.instruments import gmm_panel
 from .styles import GMMStyle, IVStyle
 
 
@@ -217,22 +211,11 @@ def gmm_instruments(
     # Stata: xtabond2.mata:1284-1336 (_MakeGMMinsts)
     T_span = panel.T_span
     l_min, l_max, n_cols_diff, n_cols_level = gmm_columns(T_span, lag, collapse)
-    n_cols_total = n_cols_diff + n_cols_level
-    dlag = l_min - 1
-
-    blocks = []
-    for rows in panel.units():
-        Z_g = np.zeros((2 * T_span, n_cols_total), dtype=np.float64)
-        level_grid = panel.grid(level, rows)
-        diff_grid = panel.grid(diff, rows) if diff is not None else panel.diff_grid(level, rows)
-        if collapse:
-            _fill_block_a_collapse(Z_g, level_grid, l_min, l_max)
-            _fill_block_b_collapse(Z_g, diff_grid, T_span, n_cols_diff, dlag)
-        else:
-            _fill_block_a_standard(Z_g, level_grid, l_min, l_max)
-            _fill_block_b_standard(Z_g, diff_grid, T_span, n_cols_diff, dlag)
-        blocks.append(Z_g)
-    return np.vstack(blocks)
+    Z = np.zeros((panel.n_units * 2 * T_span, n_cols_diff + n_cols_level), dtype=np.float64)
+    level_grids = panel.grids(level)
+    diff_grids = panel.grids(diff) if diff is not None else panel.diff_grids(level)
+    gmm_panel(Z, level_grids, diff_grids, l_min, l_max, collapse, n_cols_diff, l_min - 1)
+    return Z
 
 
 def iv_instruments(
@@ -257,29 +240,24 @@ def iv_instruments(
             "The instrument must be included in at least one equation (diff or level)."
         )
     T_span = panel.T_span
-    blocks = []
-    for rows in panel.units():
-        Z_g = np.zeros((2 * T_span, n_cols), dtype=np.float64)
-        col_idx = 0
-        if include_in_diff:
-            z_diff = np.zeros(T_span, dtype=np.float64)
-            if level is not None:
-                if transformed is not None:
-                    diff_grid = panel.grid(transformed, rows, shift)
-                else:
-                    diff_grid = panel.diff_grid(level, rows)
-                _fill_iv_diff(z_diff, diff_grid)
-            Z_g[:T_span, col_idx] = z_diff
-            col_idx += 1
-        if include_in_level:
-            z_level = np.zeros(T_span, dtype=np.float64)
-            if level is None:
-                z_level[:] = 1.0
+    Z = np.zeros((panel.n_units, 2 * T_span, n_cols), dtype=np.float64)
+    col_idx = 0
+    # Row 0 of each equation stays zero, and so does a missing value (_fill_iv_diff/_level).
+    if include_in_diff:
+        if level is not None:
+            if transformed is not None:
+                grids = panel.grids(transformed, shift)
             else:
-                _fill_iv_level(z_level, panel.grid(level, rows))
-            Z_g[T_span:, col_idx] = z_level
-        blocks.append(Z_g)
-    return np.vstack(blocks)
+                grids = panel.diff_grids(level)
+            Z[:, 1:T_span, col_idx] = np.where(np.isnan(grids[:, 1:]), 0.0, grids[:, 1:])
+        col_idx += 1
+    if include_in_level:
+        if level is None:
+            Z[:, T_span:, col_idx] = 1.0
+        else:
+            grids = panel.grids(level)
+            Z[:, T_span + 1 :, col_idx] = np.where(np.isnan(grids[:, 1:]), 0.0, grids[:, 1:])
+    return Z.reshape(panel.n_units * 2 * T_span, n_cols)
 
 
 def instrument_matrix(

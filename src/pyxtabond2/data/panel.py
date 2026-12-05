@@ -9,6 +9,7 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 from dataclasses import dataclass
+from functools import cached_property
 
 import numpy as np
 import pandas as pd
@@ -61,6 +62,31 @@ class Panel:
         times = self.time[rows] + shift
         keep = times < self.T_span
         return scatter_to_grid(values[rows][keep], times[keep], self.T_span)
+
+    @cached_property
+    def unit(self) -> np.ndarray:
+        """Unit of each row."""
+        return np.repeat(np.arange(self.n_units, dtype=np.int64), np.diff(self.offsets))
+
+    def grids(self, values: np.ndarray, shift: int = 0) -> np.ndarray:
+        """Every unit's values on its calendar grid, one row per unit (NaN where absent).
+
+        Row g is :meth:`grid` of unit g: ``shift`` places period t at t + shift.
+        """
+        out = np.full((self.n_units, self.T_span), np.nan, dtype=np.float64)
+        t = self.time + shift
+        keep = t < self.T_span
+        out[self.unit[keep], t[keep]] = values[keep]
+        return out
+
+    def diff_grids(self, values: np.ndarray) -> np.ndarray:
+        """Every unit's :meth:`diff_grid`, one row per unit."""
+        out = np.full((self.n_units, self.T_span), np.nan, dtype=np.float64)
+        later = np.ones(len(self.time), dtype=bool)
+        later[self.offsets[:-1][np.diff(self.offsets) > 0]] = False  # first row of each unit
+        rows = np.flatnonzero(later)
+        out[self.unit[rows], self.time[rows]] = values[rows] - values[rows - 1]
+        return out
 
     def lag(self, values: np.ndarray, lags: int) -> np.ndarray:
         """Every row's value ``lags >= 1`` periods earlier in its unit (NaN across a gap)."""

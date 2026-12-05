@@ -11,7 +11,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from ._jit import njit
+from ._jit import njit, pjit, prange
 
 #: Always ``True`` since Numba is required (A.3.3); kept because 0.0.4 exposed it in
 #: ``pyxtabond2.gmm_builder``.
@@ -174,3 +174,47 @@ def _fill_iv_level(z_level: np.ndarray, level_grid: np.ndarray) -> None:
         v = level_grid[row_idx]
         if not np.isnan(v):
             z_level[row_idx] = v
+
+
+@pjit
+def gmm_panel(
+    Z: np.ndarray,
+    level_grids: np.ndarray,
+    diff_grids: np.ndarray,
+    l_min: int,
+    l_max: int,
+    collapse: bool,
+    n_cols_diff: int,
+    dlag: int,
+) -> None:
+    """Fill the GMM instruments of one variable for every unit, in place.
+
+    Unit g owns rows ``g * 2 * T_span`` to ``(g + 1) * 2 * T_span`` of ``Z``; its block is
+    filled as the four ``_fill_block_*`` kernels fill one group's block.
+
+    Stata: xtabond2.mata:1284-1336 (``_MakeGMMinsts``).
+
+    Parameters
+    ----------
+    Z : ndarray of float64, shape (n_units * 2 * T_span, cols)
+        Zero-initialised instruments of the variable, written in place.
+    level_grids, diff_grids : ndarray of float64, shape (n_units, T_span)
+        The variable in levels and differenced, on every unit's calendar grid.
+    l_min, l_max : int
+        The lag limits.
+    collapse : bool
+        One column per lag instead of one per lag and period.
+    n_cols_diff : int
+        The number of columns of the transformed equation.
+    dlag : int
+        The lag of the differenced instrument of the levels equation.
+    """
+    n_units, T_span = level_grids.shape
+    for g in prange(n_units):
+        Z_g = Z[g * 2 * T_span : (g + 1) * 2 * T_span]
+        if collapse:
+            _fill_block_a_collapse(Z_g, level_grids[g], l_min, l_max)
+            _fill_block_b_collapse(Z_g, diff_grids[g], T_span, n_cols_diff, dlag)
+        else:
+            _fill_block_a_standard(Z_g, level_grids[g], l_min, l_max)
+            _fill_block_b_standard(Z_g, diff_grids[g], T_span, n_cols_diff, dlag)

@@ -68,3 +68,25 @@ def _fill_iv_level_py(z_level: np.ndarray, level_grid: np.ndarray) -> None:
     src = level_grid[1 : len(z_level)]
     ok = ~np.isnan(src)
     z_level[1:][ok] = src[ok]
+
+
+def gmm_panel_py(
+    Z: np.ndarray,
+    level_grids: np.ndarray,
+    diff_grids: np.ndarray,
+    l_min: int,
+    l_max: int,
+    collapse: bool,
+    n_cols_diff: int,
+    dlag: int,
+) -> None:
+    """Do the same as :func:`pyxtabond2.kernels.instruments.gmm_panel`."""
+    n_units, T_span = level_grids.shape
+    for g in range(n_units):
+        Z_g = Z[g * 2 * T_span : (g + 1) * 2 * T_span]
+        if collapse:
+            _fill_block_a_collapse_py(Z_g, level_grids[g], l_min, l_max)
+            _fill_block_b_collapse_py(Z_g, diff_grids[g], T_span, n_cols_diff, dlag)
+        else:
+            _fill_block_a_standard_py(Z_g, level_grids[g], l_min, l_max)
+            _fill_block_b_standard_py(Z_g, diff_grids[g], T_span, n_cols_diff, dlag)

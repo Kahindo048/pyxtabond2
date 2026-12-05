@@ -14,6 +14,7 @@ import numpy as np
 import pytest
 
 from pyxtabond2.core.partition import Partition
+from pyxtabond2.data.panel import Panel
 from pyxtabond2.data.transforms import _diff_group, _fod_group, _lag_group
 from pyxtabond2.kernels import instruments as k
 from pyxtabond2.kernels import moments as km
@@ -202,3 +203,31 @@ def test_group_of_rows(shuffled: bool) -> None:
     for g in range(part.n_groups):
         np.testing.assert_array_equal(np.flatnonzero(owner == g), np.sort(part.rows(g)))
     assert len(owner) == n
+
+
+@pytest.mark.parametrize(("n", "T", "p_gap", "p"), PANELS)
+def test_panel_grids(n: int, T: int, p_gap: float, p: float) -> None:
+    vals, offsets, time = gappy_panel(n, T, p_gap, p)
+    panel = Panel(offsets, time, 0, T)
+    for shift in (0, 1):
+        want = np.array([panel.grid(vals, panel.rows(g), shift) for g in range(n)])
+        np.testing.assert_array_equal(panel.grids(vals, shift), want.reshape(n, T))
+    want = np.array([panel.diff_grid(vals, panel.rows(g)) for g in range(n)])
+    np.testing.assert_array_equal(panel.diff_grids(vals), want.reshape(n, T))
+
+
+@pytest.mark.parametrize(("n", "T", "p_gap", "p"), [c for c in PANELS if c[1] > 1])
+@pytest.mark.parametrize("collapse", [False, True])
+@pytest.mark.parametrize("lag", [(2, None), (1, 2), (3, 3)])
+def test_gmm_panel(n: int, T: int, p_gap: float, p: float, collapse: bool, lag: tuple) -> None:
+    from pyxtabond2.instruments.builder import gmm_columns
+
+    vals, offsets, time = gappy_panel(n, T, p_gap, p)
+    panel = Panel(offsets, time, 0, T)
+    l_min, l_max, n_diff, n_level = gmm_columns(T, lag, collapse)
+    args = (panel.grids(vals), panel.diff_grids(vals), l_min, l_max, collapse, n_diff, l_min - 1)
+    got = np.zeros((n * 2 * T, n_diff + n_level))
+    want = got.copy()
+    k.gmm_panel(got, *args)
+    ref.gmm_panel_py(want, *args)
+    np.testing.assert_array_equal(got, want)
