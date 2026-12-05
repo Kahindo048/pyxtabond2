@@ -15,6 +15,7 @@ import numpy as np
 
 from ..data.panel import Panel
 from ..data.transforms import scatter_to_grid
+from .builder import ZColumns
 from .styles import IVStyle
 
 
@@ -37,6 +38,7 @@ class GMMSystem:
     y_lvl: list
     X_lvl: list
     T_span: int
+    z_columns: ZColumns | None = None
 
 
 def build_system(  # noqa: C901, PLR0912, PLR0915
@@ -51,6 +53,7 @@ def build_system(  # noqa: C901, PLR0912, PLR0915
     orthogonal: bool,
     unit_labels: np.ndarray,
     cluster_codes: np.ndarray | None,
+    z_columns: ZColumns | None = None,
 ) -> GMMSystem:
     """Stack the observed rows of every unit (``unit_labels``: the panel id of each row)."""
     # Stata: xtabond2.mata:225-300 (touse: rows with the equation's IV variables observed)
@@ -172,4 +175,5 @@ def build_system(  # noqa: C901, PLR0912, PLR0915
         y_lvl=Y_lvl_list,
         X_lvl=X_lvl_list,
         T_span=T_span,
+        z_columns=z_columns,
     )

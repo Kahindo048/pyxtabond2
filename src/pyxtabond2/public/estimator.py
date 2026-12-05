@@ -262,7 +262,7 @@ class PyXtabond2:
                 df_clean['D_' + v] = panel.get_first_difference(v)
 
         columns = numeric_columns(df_clean)
-        Z_sys_full = instrument_matrix(
+        Z_sys_full, z_columns = instrument_matrix(
             layout, columns, self._gmm_styles, self._iv_styles,
             system=self.model_type == 'system', orthogonal=self.orthogonal,
         )
@@ -284,7 +284,7 @@ class PyXtabond2:
             dep_var=dep_var_custom, x_vars=self.x_vars, iv_styles=self._iv_styles,
             system=self.model_type == 'system', orthogonal=self.orthogonal,
             unit_labels=df_clean.index.get_level_values(0).to_numpy(),
-            cluster_codes=cluster_codes,
+            cluster_codes=cluster_codes, z_columns=z_columns,
         )
 
         # 3. Estimation: stateless fit on the stacked system, then the 0.0.4 engine view.
@@ -312,6 +312,7 @@ class PyXtabond2:
                 result, system=spec.system, iv_vars=self.iv_vars,
                 twostep=self.twostep, robust=self.robust, h=self.h, orthogonal=self.orthogonal,
                 stat_full=stat_full_c, df_full=df_full_c,
+                test_names=z_columns.names,
             )
             diag = diagnose(
                 result, small=self.small, h=self.h, orthogonal=self.orthogonal,

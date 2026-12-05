@@ -1,20 +1,21 @@
 """Difference-in-Sargan/Hansen tests of instrument subsets.
 
 The model is refitted without one subset at a time (the system-GMM "instruments for levels",
-the ``iv()`` instruments) and its overidentification statistic is compared with that of the
-full instrument set. Stateless port of 0.0.4's ``compute_diff_sargan_tests``, arithmetic
-unchanged.
+each ``gmm()`` and ``iv()`` option, over Mata's column windows: see
+``instruments.builder.ZColumns``) and its overidentification statistic is compared with that of
+the full instrument set.
 """
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from typing import Any
 
 import numpy as np
 
 from .._containers import GMMFit
 from ..core.gmm import accumulate_S, gmm_solve
-from ..core.linalg import moment_weight
+from ..core.linalg import invsym_dropped, moment_weight
 from .fit import initial_weight
 from .tests import chi2_p, j_statistic, sargan_sigma2
 
@@ -46,10 +47,27 @@ def full_statistic(fit: GMMFit, *, twostep: bool, robust: bool, h: int, orthogon
     return j_statistic(fit.e1, fit.Z, fit.W1) / _sargan_sigma2(fit, h, orthogonal)
 
 
+def _unidentified(X: np.ndarray, Z: np.ndarray, W: np.ndarray) -> int:
+    """Count the parameters invsym leaves unidentified with instruments Z and weight W."""
+    XZ = X.T @ Z
+    return invsym_dropped(XZ @ W @ XZ.T)[1]
+
+
 def _restricted_statistic(
-    fit: GMMFit, keep: np.ndarray, *, twostep: bool, robust: bool, h: int, orthogonal: bool
+    fit: GMMFit,
+    keep: np.ndarray,
+    *,
+    twostep: bool,
+    robust: bool,
+    h: int,
+    orthogonal: bool,
+    check_identified: bool = False,
 ) -> float | None:
-    """Overidentification statistic with only the instrument columns ``keep``."""
+    """Overidentification statistic with only the instrument columns ``keep``.
+
+    ``check_identified``: None when the restriction leaves a parameter unidentified that the
+    full model identifies (Mata: ``diag0cnt(_V) == diag0cnt(*pV)``, xtabond2.mata:600).
+    """
     # Stata: xtabond2.mata:1050-1090 (Diff-in-Sargan: refit on the remaining instruments)
     # C order, as the 0.0.4 refit got it (row-filtered copy): BLAS sums depend on layout.
     Z_rest = np.ascontiguousarray(fit.Z[:, keep])
@@ -60,6 +78,8 @@ def _restricted_statistic(
         try:
             W2_rest = moment_weight(S_rest)
         except np.linalg.LinAlgError:
+            return None
+        if check_identified and _identification_lost(fit, Z_rest, W2_rest):
             return None
         _, _, e2_rest = gmm_solve(fit.X, Z_rest, fit.y, W2_rest)
         return j_statistic(e2_rest, Z_rest, W2_rest)
@@ -72,9 +92,17 @@ def _restricted_statistic(
         orthogonal=orthogonal,
         t_index=fit.t_index,
     )
+    if check_identified and _identification_lost(fit, Z_rest, W1_rest):
+        return None
     _, _, e1_rest = gmm_solve(fit.X, Z_rest, fit.y, W1_rest)
     # Stata: xtabond2.mata:417,427-428 (S = S * sig2, sigma^2 before the small factor)
     return j_statistic(e1_rest, Z_rest, W1_rest) / _sargan_sigma2(fit, h, orthogonal)
+
+
+def _identification_lost(fit: GMMFit, Z_rest: np.ndarray, W_rest: np.ndarray) -> bool:
+    """Tell whether the restricted model leaves more parameters unidentified than the full one."""
+    W_full = fit.W2 if fit.W2 is not None else fit.W1
+    return _unidentified(fit.X, Z_rest, W_rest) != _unidentified(fit.X, fit.Z, W_full)
 
 
 def diff_in_hansen(  # noqa: PLR0913
@@ -88,11 +116,18 @@ def diff_in_hansen(  # noqa: PLR0913
     orthogonal: bool,
     stat_full: float,
     df_full: int,
+    test_names: Sequence[str] | None = None,
 ) -> list[dict[str, Any]]:
     """One entry per tested subset: ``name``, ``stat_rest``, ``df_rest``, ``p_rest``,
     ``diff_stat``, ``diff_df``, ``diff_p``.
+
+    With the subsets of the instrument builder (``fit.z_tests``, ``test_names``), the tests
+    are Stata's: "GMM instruments for levels" (system GMM), then every ``gmm()`` option, then
+    every ``iv()`` option, with Mata's column windows. Without them (an engine driven by hand),
+    the 0.0.4 subsets: the levels instruments and the last ``iv_vars`` columns.
     """  # noqa: D205
     results: list[dict[str, Any]] = []
+    by_option = fit.z_tests is not None and test_names is not None
 
     def test(exclude: np.ndarray, name: str) -> None:
         if not np.any(exclude):
@@ -103,7 +138,13 @@ def diff_in_hansen(  # noqa: PLR0913
             return
         df_rest = n_rest - fit.k_vars
         stat_rest = _restricted_statistic(
-            fit, keep, twostep=twostep, robust=robust, h=h, orthogonal=orthogonal
+            fit,
+            keep,
+            twostep=twostep,
+            robust=robust,
+            h=h,
+            orthogonal=orthogonal,
+            check_identified=by_option,
         )
         if stat_rest is None:
             return
@@ -120,6 +161,13 @@ def diff_in_hansen(  # noqa: PLR0913
                 "diff_p": chi2_p(diff_stat, diff_df),
             }
         )
+
+    if by_option:
+        # Stata: xtabond2.mata:221-243,585-611,1081-1088
+        assert fit.z_tests is not None and test_names is not None
+        for exclude, name in zip(fit.z_tests, test_names, strict=True):
+            test(exclude, name)
+        return results
 
     if system:
         # Level instruments: zero on every transformed row; the constant is 1 on every

@@ -28,7 +28,8 @@ class GMMFit:
     reported variance *before* the ``small`` factor (Mata's ``*pV``, which the AR tests read).
     ``S_scale`` multiplies every cluster's contribution to the robust S (N_c/(N_c - 1) with
     ``small`` and ``cluster()``, 1 otherwise). ``beta`` and ``se`` are the reported estimates
-    (``None`` in a view built from a ``GMMEngine``).
+    (``None`` in a view built from a ``GMMEngine``). ``z_tests[i, c]`` tells whether the i-th
+    difference-in-Hansen test drops column c of ``Z`` (``instruments.builder.ZColumns``).
     """
 
     y: np.ndarray
@@ -61,6 +62,7 @@ class GMMFit:
     hansen_1step_robust: tuple[float, float] | None = None
     V_unscaled: np.ndarray | None = None
     S_scale: float = 1.0
+    z_tests: np.ndarray | None = None
 
     @property
     def n_obs(self) -> int:

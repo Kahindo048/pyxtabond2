@@ -12,25 +12,20 @@ and ``cluster-small-onestep`` (with ``small`` and ``cluster()``, N_c/(N_c-1) mul
 cluster's term of S and of the Windmeijer D, and V only gets (N-1)/(N-k)), ``singular-S2`` (the
 weight is Mata's ``invsym(S)`` when S is singular), ``fod-lag`` (the forward orthogonal deviation
 of period t is the transformed equation's row t+1 of the calendar grid, gap or not, averaging the
-later complete periods only).
+later complete periods only), ``groups-diffsargan`` (one test per gmm()/iv() option, plus the
+levels instruments, over Mata's column windows: an uncollapsed system gmm() option budgets one
+column per variable more than it writes, which shifts the windows of the options after it).
+
+No deviation is known any more; the structure stays for the next comparisons.
 
 ``FAMILIES`` explains each family once; ``KNOWN`` maps each case to its family.
 """
 
 from __future__ import annotations
 
-FAMILIES: dict[str, str] = {
-    "groups-diffsargan": (
-        "several gmm()/iv() groups: Stata tests every group whose removal keeps the model "
-        "identified, iv groups separately, and counts only the levels-equation gmm columns "
-        "in 'GMM instruments for levels' (:585-611); Python merges the iv groups, counts "
-        "iv(eq(level)) among the levels instruments and skips the gmm groups."
-    ),
-}
+FAMILIES: dict[str, str] = {}
 
-_BY_FAMILY: dict[str, tuple[str, ...]] = {
-    "groups-diffsargan": ("p_sgroups", "u_sgroups", "v4_groups"),
-}
+_BY_FAMILY: dict[str, tuple[str, ...]] = {}
 
 KNOWN: dict[str, str] = {
     tag: f"{family}: {FAMILIES[family]}" for family, tags in _BY_FAMILY.items() for tag in tags

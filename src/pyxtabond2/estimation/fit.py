@@ -46,11 +46,16 @@ def usable_rows(y: np.ndarray, X: np.ndarray, Z: np.ndarray) -> np.ndarray:
 
 def drop_zero_columns(Z: np.ndarray) -> np.ndarray:
     """Z without its all-zero columns (Z itself when there is none)."""
+    return _drop_zero_columns(Z)[0]
+
+
+def _drop_zero_columns(Z: np.ndarray) -> tuple[np.ndarray, np.ndarray | None]:
+    """Z without its all-zero columns, and the mask of the columns kept (None: all kept)."""
     # Stata: xtabond2.mata:300-310 (instruments with no non-zero value are dropped)
     non_zero_cols = ~np.all(Z == 0, axis=0)
     if np.any(~non_zero_cols):
-        return Z[:, non_zero_cols]
-    return Z
+        return Z[:, non_zero_cols], non_zero_cols
+    return Z, None
 
 
 def check_identification(Z: np.ndarray, k_vars: int) -> int:
@@ -162,7 +167,12 @@ def fit(spec: Xtabond2Spec, system: GMMSystem, *, full_diagnostics: bool = True)
     valid = usable_rows(system.y, system.X, system.Z)
     y = system.y[valid]
     X = system.X[valid]
-    Z = drop_zero_columns(system.Z[valid])
+    Z, kept = _drop_zero_columns(system.Z[valid])
+    z_tests = None
+    if system.z_columns is not None:
+        z_tests = system.z_columns.exclude
+        if kept is not None:
+            z_tests = z_tests[:, kept]
     group_ids = system.group_ids[valid]
     is_level = system.is_level[valid]
     t_index = system.t_index[valid]
@@ -198,6 +208,7 @@ def fit(spec: Xtabond2Spec, system: GMMSystem, *, full_diagnostics: bool = True)
         N_groups=units.n_groups,
         N_clusters=clusters.n_groups,
         S_scale=moment_scale(spec, clusters.n_groups),
+        z_tests=z_tests,
         W1=W1,
         V1=V1,
         beta1=beta1,
